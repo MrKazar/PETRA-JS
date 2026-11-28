@@ -140,6 +140,8 @@ const liftsWithLoad = (e: Pick<ProgramExercise, 'usesLoad' | 'parts' | 'group' |
 export function replaceExercise(s: ActiveSession, exId: string, next: ProgramExercise): ActiveSession {
   return {
     ...s,
+    // Exercice remplacé : la séance ne suit plus le programme à la lettre (succès « Psychorigide »).
+    order: s.order?.filter((id) => id !== exId),
     exercises: s.exercises.map((e) => {
       if (e.id !== exId) return e
       const keep = liftsWithLoad(e) && liftsWithLoad(next)
