@@ -155,7 +155,7 @@ export type TaskStatus = 'fait' | 'reporte' | 'saute'
 
 export type FinisherType = 'abdos' | 'dos' | 'pecs' | 'jambes' | 'epaules_bras'
 
-export type ThemeId = 'spartiate' | 'olympe' | 'arene' | 'acier' | 'jade' | 'crepuscule' | 'abysse' | 'givre' | 'lave' | 'sakura' | 'carbone' | 'minimal' | 'vantablack' | 'pompier' | 'neon' | 'lambda' | 'loup' | 'phalange' | 'phenix' | 'nuit' | 'miroir' | 'citrouille' | 'leonidas' | 'immortel'
+export type ThemeId = 'spartiate' | 'olympe' | 'arene' | 'acier' | 'jade' | 'crepuscule' | 'abysse' | 'givre' | 'lave' | 'sakura' | 'carbone' | 'minimal' | 'vantablack' | 'pompier' | 'neon' | 'lambda' | 'loup' | 'phalange' | 'phenix' | 'nuit' | 'miroir' | 'citrouille' | 'leonidas' | 'immortel' | 'architecte'
 /** Thèmes retirés en 1.3.13 (remplacés par le thème spartiate). */
 export const OLD_THEMES = ['militaire', 'police', 'gendarmerie', 'forces']
 
@@ -203,6 +203,10 @@ export interface Settings {
   feats?: Feats
   /** Mode test (caché, propre à l'appareil) : toutes les apparences ouvertes, sans toucher à l'XP ni aux succès. */
   devThemes?: boolean
+  /** Kranos, la mascotte guide (oui par défaut). Propre à l'appareil. */
+  guide?: boolean
+  /** Bulles de Kranos déjà vues (« tour » = visite guidée, sinon clé d'écran). Propre à l'appareil. */
+  guideSeen?: string[]
 }
 
 export interface Feats {

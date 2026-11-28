@@ -19,6 +19,8 @@ export interface Theme {
   unlockLevel?: number
   /** Thème secret débloqué par un succès secret (id du succès). */
   unlockSecret?: string
+  /** Thème du développeur : débloqué pour de bon par le code du mode test, sur cet appareil et les appareils synchronisés. */
+  unlockDev?: boolean
 }
 
 export const THEMES: Theme[] = [
@@ -36,7 +38,7 @@ export const THEMES: Theme[] = [
     label: 'Olympe',
     description: 'Marbre clair et or, capitales antiques.',
     emblem: 'emblem-olympe.webp',
-    swatches: ['#f3efe6', '#fffdf8', '#a8822f', '#8a6a22'],
+    swatches: ['#f3efe6', '#fffdf8', '#8f6e28', '#8a6a22'],
     statusBar: '#F3EFE6',
     unlockLevel: 5,
   },
@@ -81,7 +83,7 @@ export const THEMES: Theme[] = [
     label: 'Abysse',
     description: 'Bleu des profondeurs, turquoise et corail.',
     emblem: 'emblem-abysse.webp',
-    swatches: ['#050d14', '#0b1822', '#0f8a8a', '#ff8a6b'],
+    swatches: ['#050d14', '#0b1822', '#0e7f7f', '#ff8a6b'],
     statusBar: '#050D14',
     unlockLevel: 25,
   },
@@ -99,7 +101,7 @@ export const THEMES: Theme[] = [
     label: 'Lave',
     description: 'Noir charbon et orange incandescent.',
     emblem: 'emblem-lave.webp',
-    swatches: ['#0a0706', '#15100d', '#e2470f', '#ffb23a'],
+    swatches: ['#0a0706', '#15100d', '#c93f0d', '#ffb23a'],
     statusBar: '#0A0706',
     unlockLevel: 40,
   },
@@ -108,7 +110,7 @@ export const THEMES: Theme[] = [
     label: 'Sakura',
     description: 'Clair et doux, rose poudré et anthracite.',
     emblem: 'emblem-sakura.webp',
-    swatches: ['#fbf3f4', '#ffffff', '#c2557a', '#a8456a'],
+    swatches: ['#fbf3f4', '#ffffff', '#b44f71', '#a8456a'],
     statusBar: '#FBF3F4',
     unlockLevel: 30,
   },
@@ -189,7 +191,7 @@ export const THEMES: Theme[] = [
     description: 'Braise, orange incandescent et or : renaître de ses cendres.',
     emblem: 'emblem-phenix.webp',
     unlockSecret: 'retour_flamme',
-    swatches: ['#120604', '#22100a', '#e2561a', '#ffc247'],
+    swatches: ['#120604', '#22100a', '#c04916', '#ffc247'],
     statusBar: '#120604',
   },
   {
@@ -234,8 +236,17 @@ export const THEMES: Theme[] = [
     description: 'Marbre blanc et or pur, réservé aux légendes.',
     emblem: 'emblem-immortel.webp',
     unlockSecret: 'legende',
-    swatches: ['#f4f1ea', '#ffffff', '#b58a1e', '#2a2214'],
+    swatches: ['#f4f1ea', '#ffffff', '#916e18', '#2a2214'],
     statusBar: '#F4F1EA',
+  },
+  {
+    id: 'architecte',
+    label: 'Architecte',
+    description: 'Le plan de PETRA, réservé à son créateur : bleu de plan, traits blancs, cotes et cachet doré.',
+    emblem: 'emblem-architecte.webp',
+    unlockDev: true,
+    swatches: ['#061a36', '#0b2547', '#2873c1', '#f0be50'],
+    statusBar: '#061A36',
   },
 ]
 
@@ -244,12 +255,12 @@ export const themeOf = (id: ThemeId | undefined) => THEMES.find((t) => t.id === 
 type Unlock = { feats?: Feats; theme?: ThemeId; level?: number; secrets?: string[]; devThemes?: boolean }
 
 /** Thème secret : lié à un code ou à un succès secret, jamais au niveau. */
-export const isSecret = (t: Theme) => !!(t.unlockCode || t.unlockTaps || t.unlockSecret)
+export const isSecret = (t: Theme) => !!(t.unlockCode || t.unlockTaps || t.unlockSecret || t.unlockDev)
 
 /** Secret trouvé (bon code saisi ou succès secret obtenu). */
 const secretOpen = (t: Theme, s: Unlock) =>
   !!s.devThemes ||
-  (!t.unlockCode || !!s.feats?.codes?.includes(t.id)) && (!t.unlockTaps || (s.feats?.logoTaps ?? 0) >= t.unlockTaps) &&
+  (!(t.unlockCode || t.unlockDev) || !!s.feats?.codes?.includes(t.id)) && (!t.unlockTaps || (s.feats?.logoTaps ?? 0) >= t.unlockTaps) &&
   (!t.unlockSecret || !!s.secrets?.includes(t.unlockSecret))
 
 /** Palier atteint. Le thème déjà choisi avant l'arrivée des paliers reste utilisable tant qu'on le garde. */

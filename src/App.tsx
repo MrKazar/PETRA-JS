@@ -6,9 +6,10 @@ import { getData, useData } from './data/store'
 import { computeReminders } from './logic/reminders'
 import { scheduleReminders, setNotifVibration } from './logic/native'
 import { dateKey } from './logic/util'
-import { ToastHost } from './ui/kit'
+import { ToastHost, pressable } from './ui/kit'
 import { StorageAlert } from './ui/StorageAlert'
 import { Splash } from './ui/Splash'
+import { GuideHost } from './ui/Guide'
 import { IconBody, IconBook, IconChart, IconDumbbell, IconFlame, IconSettings, IconToday } from './ui/icons'
 import { TodayScreen } from './screens/Today'
 import { ProgramsScreen } from './screens/Programs'
@@ -136,7 +137,7 @@ export default function App() {
           <nav className="tabbar">
             {isDesktop && <div className="tabbar-brand">PCTRA</div>}
             {TABS.map(({ tab, label, Icon }) => (
-              <button key={tab} className={`tab${rootTab === tab ? ' on' : ''}`} onClick={() => nav.reset({ name: tab })}>
+              <button key={tab} data-tab={tab} className={`tab${rootTab === tab ? ' on' : ''}`} onClick={() => nav.reset({ name: tab })}>
                 <span className="pill">
                   <Icon />
                   {isDesktop && label}
@@ -146,6 +147,7 @@ export default function App() {
             ))}
           </nav>
         )}
+        <GuideHost />
         <StorageAlert />
         <ToastHost />
       </div>
@@ -169,7 +171,7 @@ function LiveBanner({ name, startedAt, restEnd, onOpen }: { name: string; starte
   const now = useNow(1000)
   const resting = restEnd != null && restEnd > now
   return (
-    <div className="live-banner" onClick={onOpen}>
+    <div className="live-banner" {...pressable(onOpen)}>
       <span className="dot" />
       <span className="grow ellipsis">{name}</span>
       <span style={{ fontVariantNumeric: 'tabular-nums' }}>{resting ? `Repos ${formatClock((restEnd - now) / 1000)}` : formatClock((now - startedAt) / 1000)}</span>
