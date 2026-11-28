@@ -75,6 +75,18 @@ describe('AMRAP', () => {
     const done = finalize(s, T0 + 300 * S)
     expect(done.exercises[0].amrap!.rounds).toBe(1)
     expect(done.exercises[0].sets).toHaveLength(1)
+    expect(done.planned).toBe(1)
+  })
+
+  it('les tours d’un AMRAP ne rendent pas parfaite une séance où des séries manquent', () => {
+    const other = { id: 'o', name: 'Gainage', group: 'abdos', parCote: false, usesLoad: false, restSec: 60, sets: [{ phase: 'serie' as const, durationSec: 45 }, { phase: 'serie' as const, durationSec: 45 }] }
+    let s: ActiveSession = { id: 's', programName: 'p', startedAt: T0, exercises: [toSessionExercise(cindy), toSessionExercise(other)] }
+    const id = s.exercises[0].id
+    s = startAmrap(s, id, T0)
+    for (const t of [100, 200, 300]) s = addRound(s, id, T0 + (AMRAP_PREP_SEC + t) * S)
+    const done = finalize(s, T0 + 400 * S)
+    expect(done.planned).toBe(5)
+    expect(statsOf(done).setsDone).toBe(3)
   })
 
   it('records, avance sur le record et succès', () => {

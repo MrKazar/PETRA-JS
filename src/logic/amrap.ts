@@ -40,9 +40,12 @@ export const isAmrap = (e: { amrap?: Amrap }): boolean => !!e.amrap
 /** Résultat enregistré (le chrono est fini et le tour entamé saisi). */
 export const amrapDone = (e: { amrap?: Amrap }): boolean => e.amrap?.rounds != null
 
-/** Répétitions d'un tour complet (les exercices en secondes ne comptent pas). */
-export const repsPerRound = (e: { parts?: SupersetPart[]; sets?: PlannedSet[] }): number =>
-  (e.parts ?? []).reduce((n, p, k) => n + (p.durationSec != null ? 0 : (e.sets?.[0]?.parts?.[k]?.reps ?? p.reps ?? 0)), 0)
+/**
+ * Répétitions d'un tour complet (les exercices en secondes ne comptent pas), d'après le circuit :
+ * pas d'après les séries, dont la dernière peut être le tour entamé.
+ */
+export const repsPerRound = (e: { parts?: SupersetPart[] }): number =>
+  (e.parts ?? []).reduce((n, p) => n + (p.durationSec != null ? 0 : (p.reps ?? 0)), 0)
 
 /* ---------- Chrono ---------- */
 

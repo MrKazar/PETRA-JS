@@ -198,12 +198,14 @@ export function finalize(s: ActiveSession, now = Date.now()): Session {
   const { rest: _rest, timer: _timer, ...rest } = s
   void _rest
   void _timer
+  // Un AMRAP encore au chrono est enregistré tel quel (tours complets, sans tour entamé), avant de
+  // compter les séries prévues : ses tours ne doivent pas compenser des séries sautées ailleurs.
+  const exercises = s.exercises.map((e) => (e.amrap?.run ? commitExercise(e, [], now) : e))
   return {
     ...rest,
     endedAt: now,
-    planned: s.exercises.reduce((n, e) => n + e.sets.length, 0),
-    // Un AMRAP encore au chrono est enregistré tel quel (tours complets, sans tour entamé).
-    exercises: s.exercises.map((e) => (e.amrap?.run ? commitExercise(e, [], now) : e)).map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) })).filter((e) => e.sets.length > 0),
+    planned: exercises.reduce((n, e) => n + e.sets.length, 0),
+    exercises: exercises.map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) })).filter((e) => e.sets.length > 0),
   }
 }
 
