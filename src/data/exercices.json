@@ -7145,6 +7145,183 @@
     "intensite": "élevée",
     "consigne": "250 m rapides, 1 min de récupération."
    }
+  },
+  {
+   "id": "releve_jambes_sol",
+   "nom": "Relevés de jambes allongé au sol",
+   "groupe_musculaire": "abdominaux",
+   "muscles_secondaires": [
+    "fléchisseurs_hanche"
+   ],
+   "equipement": "poids du corps",
+   "par_cote": false,
+   "type": "isolation",
+   "charge": false,
+   "profil": "pdc",
+   "pdc": {
+    "mode": "reps",
+    "series": 3,
+    "repos_sec": 60,
+    "reps": 15
+   }
+  },
+  {
+   "id": "planche_haute",
+   "nom": "Gainage position haute (bras tendus)",
+   "groupe_musculaire": "abdominaux",
+   "muscles_secondaires": [
+    "epaules",
+    "pectoraux"
+   ],
+   "equipement": "poids du corps",
+   "par_cote": false,
+   "type": "isolation",
+   "charge": false,
+   "profil": "gainage",
+   "pdc": {
+    "mode": "temps",
+    "series": 3,
+    "repos_sec": 60,
+    "duree_sec": 45
+   }
+  },
+  {
+   "id": "elevations_y_sol",
+   "nom": "Élévations en Y allongé sur le ventre",
+   "groupe_musculaire": "trapezes",
+   "muscles_secondaires": [
+    "epaules",
+    "lombaires"
+   ],
+   "equipement": "poids du corps",
+   "par_cote": false,
+   "type": "isolation",
+   "charge": false,
+   "profil": "pdc",
+   "pdc": {
+    "mode": "reps",
+    "series": 3,
+    "repos_sec": 60,
+    "reps": 15
+   }
+  },
+  {
+   "id": "position_basse_pompe",
+   "nom": "Position basse de pompe (maintien)",
+   "groupe_musculaire": "pectoraux",
+   "muscles_secondaires": [
+    "triceps",
+    "deltoides_anterieurs"
+   ],
+   "equipement": "poids du corps",
+   "par_cote": false,
+   "type": "isolation",
+   "charge": false,
+   "profil": "gainage",
+   "pdc": {
+    "mode": "temps",
+    "series": 3,
+    "repos_sec": 60,
+    "duree_sec": 20
+   }
+  },
+  {
+   "id": "squat_sumo_pdc",
+   "nom": "Squat sumo au poids du corps",
+   "groupe_musculaire": "quadriceps",
+   "muscles_secondaires": [
+    "adducteurs",
+    "fessiers"
+   ],
+   "equipement": "poids du corps",
+   "par_cote": false,
+   "type": "polyarticulaire",
+   "charge": false,
+   "profil": "pdc",
+   "pdc": {
+    "mode": "reps",
+    "series": 3,
+    "repos_sec": 60,
+    "reps": 20
+   }
+  },
+  {
+   "id": "fentes_arriere_pdc",
+   "nom": "Fentes arrière au poids du corps",
+   "groupe_musculaire": "quadriceps",
+   "muscles_secondaires": [
+    "fessiers",
+    "ischio_jambiers"
+   ],
+   "equipement": "poids du corps",
+   "par_cote": false,
+   "type": "polyarticulaire",
+   "charge": false,
+   "profil": "pdc",
+   "pdc": {
+    "mode": "reps",
+    "series": 3,
+    "repos_sec": 60,
+    "reps": 15
+   }
+  },
+  {
+   "id": "bras_croix",
+   "nom": "Bras tendus en croix (maintien)",
+   "groupe_musculaire": "epaules",
+   "muscles_secondaires": [
+    "trapezes"
+   ],
+   "equipement": "poids du corps",
+   "par_cote": false,
+   "type": "isolation",
+   "charge": false,
+   "profil": "gainage",
+   "pdc": {
+    "mode": "temps",
+    "series": 3,
+    "repos_sec": 60,
+    "duree_sec": 30
+   }
+  },
+  {
+   "id": "cercles_bras",
+   "nom": "Cercles de bras",
+   "groupe_musculaire": "epaules",
+   "muscles_secondaires": [
+    "trapezes"
+   ],
+   "equipement": "poids du corps",
+   "par_cote": false,
+   "type": "isolation",
+   "charge": false,
+   "profil": "pdc",
+   "pdc": {
+    "mode": "reps",
+    "series": 3,
+    "repos_sec": 60,
+    "reps": 20
+   }
+  },
+  {
+   "id": "maintien_haut_dips",
+   "nom": "Maintien bras tendus en haut des dips",
+   "groupe_musculaire": "triceps",
+   "muscles_secondaires": [
+    "pectoraux",
+    "trapezes"
+   ],
+   "equipement": "barres parallèles",
+   "par_cote": false,
+   "type": "isolation",
+   "charge": false,
+   "profil": "gainage",
+   "pdc": {
+    "mode": "temps",
+    "series": 3,
+    "repos_sec": 60,
+    "duree_sec": 20
+   }
   }
  ]
 }

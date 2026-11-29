@@ -4656,6 +4656,31 @@ return fn
   function mat2(scene, w, d, x = 0, z = 0) { const it = MAT('tapis_sol', scene, { pos: V(x, 0, z), rotY: w > d ? Math.PI / 2 : 0 }); it.set(0); return it.g } // set(0) : tapis déroulé
   function barbell(scene) { const it = MAT('barre_olympique', scene); for (const c of it.g.children) c.position.y -= 0.225; return it.g }
 
+/*@ {"id": "planche_haute", "titre": "Gainage position haute (bras tendus)", "conseil": "Mains à plat sous les épaules, bras tendus, corps aligné des talons à la tête. Serre fessiers et abdos, pousse le sol pour écarter les omoplates et tiens sans creuser ni lever les fesses.", "outils": ["pectoraux/_planche.js", "abdominaux/_gainage.js", "commun/_materiel.js", "commun/_bib_noyau.js"]} */
+  // Finisher (2026-11-29) : planche bras tendus immobile, même appui que planche_toucher_epaules sans le toucher.
+  function build(scene, work) {
+    floor(scene); mat2(scene, 0.7, 1.9, 0, -0.15)
+    const pose = mannequin(scene, work)
+    const yTop = plankTopY(0.22)
+    return (cycle) => {
+      const o = lowPlank(yTop); plankArm(o, 'L', 1); plankArm(o, 'R', 1); plankFeet(o)
+      pose(o)
+      return cycle < 0.5 ? 'Bras tendus, corps aligné' : 'Respirer, tenir la position'
+    }
+  }
+  scene('planche_haute', { build, cible: V(0, 0.3, -0.15), zoom: 1.0, vues: { iso: Math.PI / 4, side: Math.PI / 2, front: 0 } })
+
+})()
+;(() => {
+  let mannequin = __mannequin0, depth = __depth0
+/*@ {"outil": true} */
+  // Remplace, dans la scène qui le demande, le tapis et la barre faits main du noyau par ceux de la bibliothèque Matériel PETRA 3D
+  // (tapis_sol 180 × 60 cm, barre_olympique). Outil LOCAL : le constructeur copie dans la scène les outils où il lit « depth = function »,
+  // ce qui garde ces remplacements propres à la scène — ne pas retirer la ligne suivante.
+  // depth = function (outil local)
+  function mat2(scene, w, d, x = 0, z = 0) { const it = MAT('tapis_sol', scene, { pos: V(x, 0, z), rotY: w > d ? Math.PI / 2 : 0 }); it.set(0); return it.g } // set(0) : tapis déroulé
+  function barbell(scene) { const it = MAT('barre_olympique', scene); for (const c of it.g.children) c.position.y -= 0.225; return it.g }
+
 /*@ {"id": "planche_rkc", "titre": "Planche RKC (gainage contracté)", "conseil": "En planche sur les avant-bras, coudes un peu plus avancés et mains jointes. Contracte fort fessiers, quadriceps et abdos, tire les coudes vers les pieds sans bouger : 10 à 20 secondes de tension maximale.", "outils": ["pectoraux/_planche.js", "abdominaux/_gainage.js", "commun/_materiel.js", "commun/_bib_noyau.js"]} */
   function build(scene, work) {
     floor(scene); mat2(scene, 0.7, 1.9, 0, -0.08)
@@ -4827,6 +4852,45 @@ return fn
     }
   }
   scene('releve_jambes_chaise', { build, cible: V(0, 1.15, 0.1), zoom: 1.2, vues: { iso: Math.PI / 4, side: Math.PI / 2, front: 0 } })
+
+})()
+;(() => {
+  let mannequin = __mannequin0, depth = __depth0
+/*@ {"outil": true} */
+  // Remplace, dans la scène qui le demande, le tapis et la barre faits main du noyau par ceux de la bibliothèque Matériel PETRA 3D
+  // (tapis_sol 180 × 60 cm, barre_olympique). Outil LOCAL : le constructeur copie dans la scène les outils où il lit « depth = function »,
+  // ce qui garde ces remplacements propres à la scène — ne pas retirer la ligne suivante.
+  // depth = function (outil local)
+  function mat2(scene, w, d, x = 0, z = 0) { const it = MAT('tapis_sol', scene, { pos: V(x, 0, z), rotY: w > d ? Math.PI / 2 : 0 }); it.set(0); return it.g } // set(0) : tapis déroulé
+  function barbell(scene) { const it = MAT('barre_olympique', scene); for (const c of it.g.children) c.position.y -= 0.225; return it.g }
+
+/*@ {"outil": true} */
+  // Mannequin V8 (fesses en volume, 2026-11-20) : assis contre un dossier ou allongé sur le dos, le bassin est décollé de l'appui
+  // de FESSES_LEVE mètres vers l'avant du corps (f), pour que les fesses ne rentrent pas dans le banc ou le sol.
+  // Les mains et les pieds gardent leurs cibles. Changer la valeur dans la scène : FESSES_LEVE = 0.04
+  let FESSES_LEVE = 0.03
+  const __mannequinFesses = mannequin
+  mannequin = function (scene, work, only) {
+    const p = __mannequinFesses(scene, work, only)
+    const up = (o) => Object.assign({}, o, { P: o.P.clone().add(o.f.clone().normalize().multiplyScalar(FESSES_LEVE)) })
+    const w = (o) => p(up(o)); w.frames = (o) => p.frames(up(o)); w.parts = p.parts; w.only = p.only
+    return w
+  }
+
+/*@ {"id": "releve_jambes_sol", "titre": "Relevés de jambes allongé au sol", "conseil": "Allongé sur le dos, bras le long du corps et paumes au sol, bas du dos plaqué. Monte les jambes tendues et serrées jusqu'à la verticale, puis redescends lentement sans toucher le sol.", "outils": ["abdominaux/_dos.js", "commun/_materiel.js", "commun/_bib_noyau.js", "commun/_appui_fesses.js"]} */
+  // 2026-11-29 (finishers) : jambes tendues serrées, de 10 cm du sol à la verticale ; bassin qui s'enroule un peu en haut.
+  function build(scene, work) {
+    floor(scene); mat2(scene, 0.7, 1.9, 0, 0.0)
+    const pose = mannequin(scene, work)
+    return (cycle) => {
+      const h = 0.5 - 0.5 * Math.cos(2 * Math.PI * cycle), e = h, o = supine(0.03 + 0.04 * e, 0.06 * e)
+      const a = lerp(0.14, Math.PI / 2 - 0.05, e)
+      supLeg(o, 'L', a, 0); supLeg(o, 'R', a, 0)
+      pose(floorArms(o, -0.1))
+      return h < 0.05 ? 'Jambes tendues, au ras du sol' : h > 0.95 ? 'Jambes à la verticale' : 'Jambes tendues et serrées'
+    }
+  }
+  scene('releve_jambes_sol', { build, cible: V(0, 0.35, -0.15), zoom: 1.0, vues: { iso: (3 * Math.PI) / 4, side: Math.PI / 2, front: Math.PI } })
 
 })()
 ;(() => {
@@ -8413,6 +8477,98 @@ return fn
     }
   }
   scene('traction_supination', { build, cible: V(0, 1.45, 0), zoom: 1.3 })
+
+})()
+;(() => {
+  let mannequin = __mannequin0, depth = __depth0
+/*@ {"outil": true} */
+  // Pouce du bon côté (ajouté le 2026-11-06 après le pré-contrôle « main à l'envers ») : pour chaque main tenue (pas à plat),
+  // le pouce doit être du côté palm × doigts pour la main gauche (et l'inverse pour la droite). Sinon le noyau construit
+  // une main miroir. On enveloppe mannequin() : la scène n'a rien à changer, il suffit d'ajouter cet outil dans « outils ».
+  { const __m0 = mannequin
+    mannequin = function (scene, work, only) {
+      const p = __m0(scene, work, only)
+      const w = (o) => {
+        for (const k of ['L', 'R']) {
+          const Y = o['fingers' + k] ?? o.fingers, N = o['palm' + k] ?? o.palm
+          if (!Y || !N) continue
+          const want = N.clone().cross(Y).normalize().multiplyScalar(k === 'L' ? 1 : -1)
+          if (want.lengthSq() < 0.5) continue
+          const th = o['thumb' + k]
+          if (!th || th.dot(want) < 0.2) o['thumb' + k] = want
+        }
+        return p(o)
+      }
+      Object.assign(w, p); w.frames = p.frames
+      return w
+    }
+  }
+
+/*@ {"id": "bras_croix", "titre": "Bras tendus en croix (maintien)", "conseil": "Debout, pieds largeur de hanches. Monte les bras tendus sur les côtés à hauteur d'épaules, paumes vers le sol, épaules basses, et tiens la position sans hausser les épaules ni creuser le dos.", "outils": ["commun/_pouces.js"], "controle": {"mainsLibres": ["L", "R"], "ignorer": ["main_plate_dans_le_vide"]}} */
+  // contrôle : mains ouvertes en l’air, rien à toucher (main_plate_dans_le_vide ignoré).
+  // Finisher (2026-11-29) : position haute des élévations latérales, sans haltères, mains à plat paumes vers le sol, immobile.
+  function build(scene, work) {
+    floor(scene)
+    const pose = mannequin(scene, work)
+    const base = { P: V(0, 0.94, 0), u: V(0, 1, 0), f: V(0, 0, 1), ankleL: V(0.12, 0.07, 0), ankleR: V(-0.12, 0.07, 0), toeL: V(0.13, 0.03, 0.15), toeR: V(-0.13, 0.03, 0.15), kneeL: V(0, 0, 1), kneeR: V(0, 0, 1) }
+    const F = pose.frames(base)
+    return (cycle) => {
+      const o = Object.assign({}, base)
+      for (const sx of [1, -1]) {
+        const k = sx > 0 ? 'L' : 'R', dir = V(sx, -0.03, 0.04).normalize()
+        Object.assign(o, { ['hand' + k]: F['shoulder' + k].clone().add(dir.clone().multiplyScalar(0.46)), ['handMode' + k]: 'flat', ['fingers' + k]: dir, ['palm' + k]: V(0, -1, 0), ['foreRef' + k]: dir.clone(), ['elbow' + k]: V(0, -0.2, -1).sub(dir.clone().multiplyScalar(dir.z * 1 - 0.2 * dir.y)).normalize() })
+      }
+      pose(o)
+      return cycle < 0.5 ? 'Bras à hauteur d’épaules' : 'Épaules basses, tenir'
+    }
+  }
+  scene('bras_croix', { build, cible: V(0, 1.1, 0), zoom: 1.0, vues: { iso: Math.PI / 4, side: Math.PI / 2, front: 0 } })
+
+})()
+;(() => {
+  let mannequin = __mannequin0, depth = __depth0
+/*@ {"outil": true} */
+  // Pouce du bon côté (ajouté le 2026-11-06 après le pré-contrôle « main à l'envers ») : pour chaque main tenue (pas à plat),
+  // le pouce doit être du côté palm × doigts pour la main gauche (et l'inverse pour la droite). Sinon le noyau construit
+  // une main miroir. On enveloppe mannequin() : la scène n'a rien à changer, il suffit d'ajouter cet outil dans « outils ».
+  { const __m0 = mannequin
+    mannequin = function (scene, work, only) {
+      const p = __m0(scene, work, only)
+      const w = (o) => {
+        for (const k of ['L', 'R']) {
+          const Y = o['fingers' + k] ?? o.fingers, N = o['palm' + k] ?? o.palm
+          if (!Y || !N) continue
+          const want = N.clone().cross(Y).normalize().multiplyScalar(k === 'L' ? 1 : -1)
+          if (want.lengthSq() < 0.5) continue
+          const th = o['thumb' + k]
+          if (!th || th.dot(want) < 0.2) o['thumb' + k] = want
+        }
+        return p(o)
+      }
+      Object.assign(w, p); w.frames = p.frames
+      return w
+    }
+  }
+
+/*@ {"id": "cercles_bras", "titre": "Cercles de bras", "conseil": "Debout, bras tendus sur les côtés à hauteur d'épaules. Dessine de petits cercles réguliers avec les mains, en gardant les épaules basses et les bras tendus, puis change de sens à mi-série.", "outils": ["commun/_pouces.js"], "controle": {"mainsLibres": ["L", "R"], "ignorer": ["main_plate_dans_le_vide"]}} */
+  // contrôle : mains ouvertes en l’air, rien à toucher (main_plate_dans_le_vide ignoré).
+  // Finisher (2026-11-29) : bras en croix, les mains tracent de petits cercles (≈ 12 cm de rayon) vers l'avant, deux tours par cycle.
+  function build(scene, work) {
+    floor(scene)
+    const pose = mannequin(scene, work)
+    const base = { P: V(0, 0.94, 0), u: V(0, 1, 0), f: V(0, 0, 1), ankleL: V(0.12, 0.07, 0), ankleR: V(-0.12, 0.07, 0), toeL: V(0.13, 0.03, 0.15), toeR: V(-0.13, 0.03, 0.15), kneeL: V(0, 0, 1), kneeR: V(0, 0, 1) }
+    const F = pose.frames(base)
+    return (cycle) => {
+      const a = 2 * Math.PI * 2 * cycle, o = Object.assign({}, base)
+      for (const sx of [1, -1]) {
+        const k = sx > 0 ? 'L' : 'R', dir = V(sx, -0.03 + 0.26 * Math.sin(a), 0.04 + 0.26 * Math.cos(a)).normalize()
+        Object.assign(o, { ['hand' + k]: F['shoulder' + k].clone().add(dir.clone().multiplyScalar(0.46)), ['handMode' + k]: 'flat', ['fingers' + k]: dir, ['palm' + k]: V(0, -1, 0).sub(dir.clone().multiplyScalar(-dir.y)).normalize(), ['foreRef' + k]: dir.clone(), ['elbow' + k]: V(0, -0.2, -1).sub(dir.clone().multiplyScalar(dir.z * 1 - 0.2 * dir.y)).normalize() })
+      }
+      pose(o)
+      return cycle < 0.5 ? 'Petits cercles, bras tendus' : 'Épaules basses, rythme régulier'
+    }
+  }
+  scene('cercles_bras', { build, cible: V(0, 1.1, 0), zoom: 1.0, vues: { iso: Math.PI / 4, side: Math.PI / 2, front: 0 } })
 
 })()
 ;(() => {
@@ -12860,6 +13016,25 @@ return fn
 })()
 ;(() => {
   let mannequin = __mannequin0, depth = __depth0
+/*@ {"outil": true} */
+  // Remplace, dans la scène qui le demande, le tapis et la barre faits main du noyau par ceux de la bibliothèque Matériel PETRA 3D
+  // (tapis_sol 180 × 60 cm, barre_olympique). Outil LOCAL : le constructeur copie dans la scène les outils où il lit « depth = function »,
+  // ce qui garde ces remplacements propres à la scène — ne pas retirer la ligne suivante.
+  // depth = function (outil local)
+  function mat2(scene, w, d, x = 0, z = 0) { const it = MAT('tapis_sol', scene, { pos: V(x, 0, z), rotY: w > d ? Math.PI / 2 : 0 }); it.set(0); return it.g } // set(0) : tapis déroulé
+  function barbell(scene) { const it = MAT('barre_olympique', scene); for (const c of it.g.children) c.position.y -= 0.225; return it.g }
+
+/*@ {"id": "position_basse_pompe", "titre": "Position basse de pompe (maintien)", "conseil": "Descends comme pour une pompe, poitrine à quelques centimètres du sol, coudes à 45°. Garde le corps gainé de la tête aux talons et tiens la position sans poser la poitrine.", "outils": ["commun/_materiel.js", "commun/_bib_noyau.js", "pectoraux/_pompes.js"]} */
+  // Finisher (2026-11-29) : pompe classique figée au point bas (depth = 1), corps immobile.
+  function build(scene, work) {
+    const inner = makePushup(work)(scene)
+    return (cycle) => { inner(0.5); return cycle < 0.5 ? 'Poitrine près du sol' : 'Tenir, corps gainé' }
+  }
+  scene('position_basse_pompe', { build, cible: V(0, 0.22, 0.05), zoom: 0.82, vues: PUSH_VIEWS })
+
+})()
+;(() => {
+  let mannequin = __mannequin0, depth = __depth0
 
 /*@ {"id": "pullover_haltere", "titre": "Pull-over à l'haltère", "conseil": "Allongé, un haltère tenu à deux mains au-dessus de la poitrine, coudes légèrement fléchis. Descends-le en arc derrière la tête jusqu'à l'étirement, puis ramène-le au-dessus de la poitrine.", "outils": ["commun/_materiel.js", "commun/_halteres.js"]} */
   // Banc plat, un haltère dans chaque main ; trajectoire en léger arc (plus larges en bas).
@@ -13055,6 +13230,52 @@ return fn
     }
   }
   scene('fentes_arriere', { build, cible: V(0, 0.75, 0), zoom: 1.05, vues: { iso: Math.PI / 3, side: Math.PI / 2, front: 0 } })
+
+})()
+;(() => {
+  let mannequin = __mannequin0, depth = __depth0
+/*@ {"outil": true} */
+  // Cycle plus doux (ajouté le 2026-11-07 après le pré-contrôle, alerte « saut ») : aller-retour sans pause en haut,
+  // moitié sinusoïde, moitié vitesse constante, pour réduire la vitesse maximale (~35 %) des mouvements de grande amplitude.
+  // Propre à la scène qui le demande (voir construire.cjs).
+  depth = function (cycle) { const c = ((cycle % 1) + 1) % 1, tri = c < 0.5 ? 2 * c : 2 - 2 * c; return 0.5 * (0.5 - 0.5 * Math.cos(2 * Math.PI * c)) + 0.5 * tri }
+
+/*@ {"outil": true} */
+  // Pouce du bon côté (ajouté le 2026-11-06 après le pré-contrôle « main à l'envers ») : pour chaque main tenue (pas à plat),
+  // le pouce doit être du côté palm × doigts pour la main gauche (et l'inverse pour la droite). Sinon le noyau construit
+  // une main miroir. On enveloppe mannequin() : la scène n'a rien à changer, il suffit d'ajouter cet outil dans « outils ».
+  { const __m0 = mannequin
+    mannequin = function (scene, work, only) {
+      const p = __m0(scene, work, only)
+      const w = (o) => {
+        for (const k of ['L', 'R']) {
+          const Y = o['fingers' + k] ?? o.fingers, N = o['palm' + k] ?? o.palm
+          if (!Y || !N) continue
+          const want = N.clone().cross(Y).normalize().multiplyScalar(k === 'L' ? 1 : -1)
+          if (want.lengthSq() < 0.5) continue
+          const th = o['thumb' + k]
+          if (!th || th.dot(want) < 0.2) o['thumb' + k] = want
+        }
+        return p(o)
+      }
+      Object.assign(w, p); w.frames = p.frames
+      return w
+    }
+  }
+
+/*@ {"id": "fentes_arriere_pdc", "titre": "Fentes arrière au poids du corps", "conseil": "Debout, mains sur les hanches. Recule une jambe d'un grand pas et descends jusqu'à frôler le sol avec le genou arrière, genou avant au-dessus de la cheville, puis reviens pieds joints en poussant sur la jambe avant.", "outils": ["commun/_doux.js", "commun/_pouces.js", "quadriceps/_fente.js"], "controle": {"mainsLibres": ["L", "R"]}} */
+  // Finisher (2026-11-29) : fentes_arriere sans haltères, mains sur les hanches (sideArms, hips).
+  function build(scene, work) {
+    floor(scene)
+    const pose = mannequin(scene, work)
+    return (cycle) => {
+      const h = depth(cycle), s = ease(Math.min(1, h * 1.8)), d = ease(Math.max(0, (h - 0.4) / 0.6))
+      const o = lungePose({ k: 'L', zf: 0.05, zb: lerp(0.0, -0.8, s), d }), F = pose.frames(o)
+      pose(sideArms(o, F, null, true))
+      return h < 0.05 ? (cycle < 0.5 ? 'Debout, mains sur les hanches' : 'Retour pieds joints') : h > 0.95 ? 'Genou arrière près du sol' : cycle < 0.5 ? 'Grand pas en arrière' : 'Pousser sur la jambe avant'
+    }
+  }
+  scene('fentes_arriere_pdc', { build, cible: V(0, 0.75, 0), zoom: 1.05, vues: { iso: Math.PI / 3, side: Math.PI / 2, front: 0 } })
 
 })()
 ;(() => {
@@ -13815,6 +14036,76 @@ return fn
 })()
 ;(() => {
   let mannequin = __mannequin0, depth = __depth0
+/*@ {"outil": true} */
+  // Pouce du bon côté (ajouté le 2026-11-06 après le pré-contrôle « main à l'envers ») : pour chaque main tenue (pas à plat),
+  // le pouce doit être du côté palm × doigts pour la main gauche (et l'inverse pour la droite). Sinon le noyau construit
+  // une main miroir. On enveloppe mannequin() : la scène n'a rien à changer, il suffit d'ajouter cet outil dans « outils ».
+  { const __m0 = mannequin
+    mannequin = function (scene, work, only) {
+      const p = __m0(scene, work, only)
+      const w = (o) => {
+        for (const k of ['L', 'R']) {
+          const Y = o['fingers' + k] ?? o.fingers, N = o['palm' + k] ?? o.palm
+          if (!Y || !N) continue
+          const want = N.clone().cross(Y).normalize().multiplyScalar(k === 'L' ? 1 : -1)
+          if (want.lengthSq() < 0.5) continue
+          const th = o['thumb' + k]
+          if (!th || th.dot(want) < 0.2) o['thumb' + k] = want
+        }
+        return p(o)
+      }
+      Object.assign(w, p); w.frames = p.frames
+      return w
+    }
+  }
+
+/*@ {"outil": true} */
+  // Pieds toujours atteignables (ajouté le 2026-11-07 après le pré-contrôle) : on enveloppe mannequin() ; après une première pose,
+  // si une cheville visée est plus loin de la hanche que la jambe tendue (≈0,82 m), le bassin glisse vers elle de l'excédent
+  // (genou un peu moins tendu ou bassin un peu plus bas), puis on repose. Les pieds restent où la scène les a mis.
+  { const __m2 = mannequin
+    mannequin = function (scene, work, only) {
+      const p = __m2(scene, work, only)
+      const w = (o) => {
+        let r = p(o)
+        if (!p.parts || !o.P) return r
+        let best = null
+        for (const k of ['L', 'R']) {
+          const A = o['ankle' + k], th = p.parts[k] && p.parts[k].thigh
+          if (!A || !th) continue
+          const hip = th.g.getWorldPosition(new T.Vector3()), d = A.clone().sub(hip), L = d.length()
+          if (L > 0.815 && (!best || L - 0.815 > best.e)) best = { e: L - 0.815, v: d.normalize() }
+        }
+        if (best) { o.P = o.P.clone().add(best.v.multiplyScalar(best.e + 0.004)); r = p(o) }
+        return r
+      }
+      Object.assign(w, p); w.frames = p.frames
+      return w
+    }
+  }
+
+/*@ {"id": "squat_sumo_pdc", "titre": "Squat sumo au poids du corps", "conseil": "Pieds très écartés, pointes vers l'extérieur, bras tendus devant toi pour l'équilibre. Descends en ouvrant les genoux dans l'axe des pieds, buste droit, puis remonte en serrant les fessiers et l'intérieur des cuisses.", "outils": ["commun/_pouces.js", "commun/_jambes.js", "quadriceps/_squat.js"], "controle": {"mainsLibres": ["L", "R"]}} */
+  // Finisher (2026-11-29) : jambes du squat sumo à l'haltère, bras du squat au poids du corps (mains libres, contrepoids devant).
+  function build(scene, work) {
+    floor(scene)
+    const pose = mannequin(scene, work)
+    return (cycle) => {
+      const h = depth(cycle), e = ease(h), o = squatPose(h, { lean0: 0.05, lean1: 0.3, y1: 0.55, z1: -0.08, st: 0.34, out0: 0.9, out1: 1.6 })
+      o.toeL.x += 0.08; o.toeR.x -= 0.08; o.toeL.z -= 0.03; o.toeR.z -= 0.03
+      const F = pose.frames(o)
+      for (const sx of [1, -1]) {
+        const k = sx > 0 ? 'L' : 'R', d = V(sx * 0.05, -1, 0.15).normalize().lerp(V(sx * 0.05, 0, 1).normalize(), e).normalize()
+        Object.assign(o, { ['hand' + k]: F['shoulder' + k].clone().add(d.clone().multiplyScalar(0.5)), ['fingers' + k]: d, ['palm' + k]: V(0, -1, 0).lerp(V(-sx, 0, 0), 1 - e).normalize(), ['elbow' + k]: V(sx, -0.3, 0) })
+      }
+      pose(o)
+      return h < 0.05 ? (cycle < 0.5 ? 'Debout, pieds très écartés' : 'Arrivée') : h > 0.95 ? 'En bas, genoux ouverts' : cycle < 0.5 ? 'Descente, genoux dans l’axe des pieds' : 'Remontée en serrant les fessiers'
+    }
+  }
+  scene('squat_sumo_pdc', { build, cible: V(0, 0.75, 0), zoom: 1.05, vues: { iso: Math.PI / 5, side: Math.PI / 2, front: 0 } })
+
+})()
+;(() => {
+  let mannequin = __mannequin0, depth = __depth0
 
 /*@ {"id": "squat_talons_sureleves", "titre": "Squat talons surélevés aux haltères", "conseil": "Talons posés sur une cale ou deux petits disques, un haltère dans chaque main le long du corps. Descends le plus bas possible en gardant le buste droit et les genoux qui avancent au-dessus des orteils, puis remonte.", "outils": ["quadriceps/_squat.js", "commun/_materiel.js", "commun/_halteres.js"]} */
   // Cale sous les talons : buste très droit, genoux loin devant ; les haltères pendent bras tendus.
@@ -13933,6 +14224,38 @@ return fn
     }
   }
   scene('step_up_pdc', { build, cible: V(0, 0.95, 0.15), zoom: 0.95, vues: { iso: Math.PI / 3, side: Math.PI / 2, front: 0 } })
+
+})()
+;(() => {
+  let mannequin = __mannequin0, depth = __depth0
+/*@ {"outil": true} */
+  // Remplace, dans la scène qui le demande, le tapis et la barre faits main du noyau par ceux de la bibliothèque Matériel PETRA 3D
+  // (tapis_sol 180 × 60 cm, barre_olympique). Outil LOCAL : le constructeur copie dans la scène les outils où il lit « depth = function »,
+  // ce qui garde ces remplacements propres à la scène — ne pas retirer la ligne suivante.
+  // depth = function (outil local)
+  function mat2(scene, w, d, x = 0, z = 0) { const it = MAT('tapis_sol', scene, { pos: V(x, 0, z), rotY: w > d ? Math.PI / 2 : 0 }); it.set(0); return it.g } // set(0) : tapis déroulé
+  function barbell(scene) { const it = MAT('barre_olympique', scene); for (const c of it.g.children) c.position.y -= 0.225; return it.g }
+
+/*@ {"id": "elevations_y_sol", "titre": "Élévations en Y allongé sur le ventre", "conseil": "Allongé sur le ventre, bras tendus au-dessus de la tête et écartés en Y, pouces vers le ciel. Décolle les bras du sol en serrant le bas des omoplates, regard vers le sol, tiens une seconde puis redescends lentement. Les jambes restent au sol.", "controle": {"mainsLibres": ["L", "R"]}, "outils": ["commun/_materiel.js", "commun/_bib_noyau.js"]} */
+  // Finisher (2026-11-29) : à plat ventre comme le superman, jambes au sol ; seuls les bras (en Y, pouces en haut) et un peu la poitrine décollent.
+  // Pré-contrôle : mains libres (poings souples, rien à tenir).
+  function build(scene, work) {
+    floor(scene); mat2(scene, 0.8, 2.2, 0, -0.1)
+    const pose = mannequin(scene, work)
+    return (cycle) => {
+      const h = depth(cycle), e = ease(h), t = lerp(0, 0.07, e)
+      const u = V(0, Math.sin(t), Math.cos(t)), f = V(0, -Math.cos(t), Math.sin(t)), P = V(0, 0.14, -0.15)
+      const o = { P, u, f, neck: { bend: 0.1, twist: 0, side: 0 }, scapL: { up: lerp(0, -0.02, e), fwd: lerp(0.01, -0.02, e) }, scapR: { up: lerp(0, -0.02, e), fwd: lerp(0.01, -0.02, e) } }, F = pose.frames(o)
+      for (const sx of [1, -1]) {
+        const k = sx > 0 ? 'L' : 'R', sh = F['shoulder' + k], d = V(sx * 0.62, lerp(-0.2, 0.22, e), 1).normalize(), g = sh.clone().add(d.clone().multiplyScalar(0.48))
+        const up = V(0, 1, 0), thumb = up.sub(d.clone().multiplyScalar(d.y)).normalize(), palm = d.clone().cross(thumb).multiplyScalar(sx).normalize()
+        Object.assign(o, { ['hand' + k]: g, ['fingers' + k]: d, ['palm' + k]: palm, ['thumb' + k]: thumb, ['elbow' + k]: palm.clone().negate().add(V(0, 0.3, 0)), ['ankle' + k]: V(sx * 0.12, 0.15, -1.0), ['toe' + k]: V(sx * 0.12, 0.04, -1.12), ['knee' + k]: V(0, -1, 0.1) })
+      }
+      pose(o)
+      return h < 0.05 ? (cycle < 0.5 ? 'À plat ventre, bras en Y' : 'Retour') : h > 0.95 ? 'Bras décollés, pouces vers le ciel' : cycle < 0.5 ? 'Montée, omoplates serrées vers le bas' : 'Descente lente'
+    }
+  }
+  scene('elevations_y_sol', { build, cible: V(0, 0.2, 0), zoom: 1.1, vues: { iso: Math.PI / 2 + 0.4, side: Math.PI / 2, front: 0 } })
 
 })()
 ;(() => {
@@ -14571,6 +14894,44 @@ return fn
     }
   }
   scene('kickback_poulie_triceps', { build, cible: V(0, 0.75, 0.2), zoom: 1.2, vues: { iso: Math.PI / 2 + 0.25, side: Math.PI / 2, front: 0 } })
+
+})()
+;(() => {
+  let mannequin = __mannequin0, depth = __depth0
+
+/*@ {"id": "maintien_haut_dips", "titre": "Maintien en haut des dips", "conseil": "En appui sur les barres parallèles, bras tendus, buste droit, épaules basses loin des oreilles. Genoux fléchis, pieds derrière, tiens la position sans balancer ni hausser les épaules.", "outils": ["commun/_materiel.js"]} */
+  // Finisher (2026-11-29) : dips_triceps figé en haut (h = 0), immobile.
+  // Barres parallèles de la bibliothèque ; buste droit, coudes serrés vers l'arrière, descente jusqu'à 90° de flexion.
+  // Prise des barres : paume vers l’intérieur, doigts vers le bas (poignet, pré-contrôle 2026-11-07).
+  function build(scene, work) {
+    floor(scene)
+    const pose = mannequin(scene, work)
+    const HY = 1.25, HX = 0.28
+    MAT('barres_paralleles', scene, {})
+    return (cycle) => {
+      const h = 0
+      const a = 0.1 // buste droit
+      const u = V(0, Math.cos(a), Math.sin(a)), f = V(0, -Math.sin(a), Math.cos(a))
+      // 2026-11-18 (retour utilisateur) : avant-bras toujours verticaux, perpendiculaires à la barre (coude à 0,25 m au-dessus de la main) ; c'est le corps qui bouge : les épaules avancent en descendant.
+      const Ty = lerp(HY + 0.53, HY + 0.32, h), dy = Ty - (HY + 0.25), Sh = V(0, Ty, 0.05 + Math.sqrt(Math.max(0, 0.09 - dy * dy - 0.0064)))
+      const P = Sh.clone().sub(u.clone().multiplyScalar(0.528))
+      const k = 1.75 // genoux pliés, pieds derrière
+      const thigh = V(0, -Math.cos(0.35 - a * 0.3), Math.sin(0.35 - a * 0.3)), shin = V(0, -Math.cos(k - 0.35), -Math.sin(k - 0.35))
+      const ank = (sx) => P.clone().add(V(sx * 0.09, -0.08, 0)).add(thigh.clone().multiplyScalar(0.42)).add(shin.clone().multiplyScalar(0.4))
+      const aL = ank(1), aR = ank(-1)
+      pose({
+        P, u, f, handMode: 'grip',
+        handL: V(HX, HY, 0.05), handR: V(-HX, HY, 0.05),
+        palmL: V(-1, -0.3, 0.3).normalize(), palmR: V(1, -0.3, 0.3).normalize(), fingersL: V(0.3, -1, 0.3).normalize(), fingersR: V(-0.3, -1, 0.3).normalize(),
+        thumbL: V(0, 0, 1), thumbR: V(0, 0, 1), foreRefL: V(-1, 0, 0), foreRefR: V(1, 0, 0),
+        elbowL: V(0.3, 0, -1), elbowR: V(-0.3, 0, -1),
+        ankleL: aL, ankleR: aR, toeL: aL.clone().add(V(0, -0.05, -0.12)), toeR: aR.clone().add(V(0, -0.05, -0.12)),
+        kneeL: V(0, 0, 1), kneeR: V(0, 0, 1),
+      })
+      return cycle < 0.5 ? 'Bras tendus, épaules basses' : 'Tenir, sans balancer'
+    }
+  }
+  scene('maintien_haut_dips', { build, cible: V(0, 1.0, 0), zoom: 1.1, vues: { iso: Math.PI / 4, side: Math.PI / 2, front: 0 } })
 
 })()
 ;(() => {
