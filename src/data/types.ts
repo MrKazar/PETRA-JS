@@ -236,6 +236,43 @@ export interface Settings {
   guide?: boolean
   /** Bulles de Kranos déjà vues (« tour » = visite guidée, sinon clé d'écran). Propre à l'appareil. */
   guideSeen?: string[]
+  /** Défi du jour affiché sur l'accueil (oui par défaut, 1.4.5). */
+  defi?: boolean
+  /** Difficulté proposée chaque jour (Normale par défaut). */
+  defiLevel?: DefiLevel
+  /** Éviter la zone déjà chargée par la séance du jour (oui par défaut). */
+  defiAvoid?: boolean
+  /** Rappel du défi s'il n'est pas fait, à l'heure notifDefiTime (HH:MM). Propre à l'appareil. */
+  notifDefi?: boolean
+  notifDefiTime?: string
+}
+
+/** Difficulté du défi du jour (1.4.5) : elle ne change que les quantités. */
+export type DefiLevel = 'simple' | 'normale' | 'difficile'
+
+/** Exercice du défi du jour. */
+export interface DefiItem {
+  catalogId: string
+  name: string
+  group: string
+  /** Quantité visée : répétitions, ou secondes si `sec` (par côté si `side`). */
+  target: number
+  /** Quantité « Normale », pour recalculer les autres difficultés. */
+  base: number
+  sec?: boolean
+  side?: boolean
+  /** Quantité faite (absente = pas encore fait ; reporté avec « Plus tard »). */
+  done?: number
+  doneAt?: number
+}
+
+/** Défi d'un jour, enregistré dès qu'il est commencé (le tirage ne bouge plus ensuite). */
+export interface DefiDay {
+  level: DefiLevel
+  items: DefiItem[]
+  startedAt: number
+  /** Tous les exercices faits. */
+  doneAt?: number
 }
 
 export interface Feats {
@@ -301,6 +338,8 @@ export interface AppData {
   settings: Settings
   /** Dates de modification pour fusionner avec l'appli PC (absent tant que rien n'a changé). */
   sync?: SyncMeta
+  /** Défis du jour commencés : date (AAAA-MM-JJ) → défi (1.4.5). */
+  defis?: Record<string, DefiDay>
   /** Objectifs de PCTRA (restent sur le PC, ne passent pas par la synchro). */
   goals?: Goal[]
 }

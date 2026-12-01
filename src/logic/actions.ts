@@ -2,12 +2,12 @@ import { writeBackup } from './backup'
 import { autoSync } from './pcsync'
 import { getData, update } from '../data/store'
 import { finishersOf, type Finisher } from '../data/finishers'
-import type { ActiveSession, DoneFinisher, Program, ProgramExercise, Settings, TaskStatus } from '../data/types'
+import type { ActiveSession, DefiDay, DoneFinisher, Program, ProgramExercise, Settings, TaskStatus } from '../data/types'
 import { cancelIntervals, cancelRestEnd, hideOngoing, hideOngoingOnly, hideRestCountdown, onRestAction, scheduleIntervals, scheduleRestEnd, setKeepAwake, showOngoing, showRestCountdown } from './native'
 import { describeSet, extendRest, finalize, nextPending, startFrom, statsOf, timerSchedule } from './session'
 import { withWorkLoad } from '../data/catalog'
 import { withOverload, type OverloadSuggestion } from './progress'
-import { formatDuration } from './util'
+import { dateKey, formatDuration } from './util'
 
 /** Compteurs locaux des succès secrets (appuis sur l'emblème, thèmes essayés, partages). */
 export function bumpFeats(fn: (f: NonNullable<Settings['feats']>) => NonNullable<Settings['feats']>) {
@@ -167,4 +167,38 @@ export function abandonSession() {
 
 export function deleteSession(id: string) {
   update((d) => ({ ...d, sessions: d.sessions.filter((s) => s.id !== id) }))
+}
+
+/* ---------- Défi du jour (1.4.5) ---------- */
+
+/** Commence le défi du jour : le tirage et la difficulté sont figés (enregistrés) à partir de là. */
+export function startDefi(day: DefiDay, key = dateKey()) {
+  update((d) => (d.defis?.[key] ? d : { ...d, defis: { ...(d.defis ?? {}), [key]: { ...day, startedAt: Date.now() } } }))
+}
+
+/** Note un exercice du défi (quantité faite) ; le défi est fini quand tous les exercices sont notés. */
+export function markDefiItem(key: string, index: number, done: number) {
+  update((d) => {
+    const day = d.defis?.[key]
+    if (!day) return d
+    const now = Date.now()
+    const items = day.items.map((it, i) => (i === index ? { ...it, done, doneAt: now } : it))
+    const finished = items.every((it) => it.done != null)
+    return { ...d, defis: { ...d.defis, [key]: { ...day, items, doneAt: finished ? (day.doneAt ?? now) : undefined } } }
+  })
+  if (getData().defis?.[key]?.doneAt) {
+    void writeBackup()
+    autoSync()
+  }
+}
+
+/** Abandonne un défi pas encore fini : il redevient un tirage libre (difficulté modifiable). */
+export function dropDefi(key: string) {
+  update((d) => {
+    const day = d.defis?.[key]
+    if (!day || day.doneAt || day.items.some((it) => it.done != null)) return d
+    const defis = { ...d.defis }
+    delete defis[key]
+    return { ...d, defis }
+  })
 }

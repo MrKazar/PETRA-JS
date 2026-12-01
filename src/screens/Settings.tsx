@@ -10,6 +10,7 @@ import { UpdateBody } from '../ui/UpdateCard'
 import { ScanSheet } from '../ui/Share'
 import { activeTheme } from '../ui/theme'
 import { progress } from '../logic/level'
+import { DEFI_LABEL, DEFI_LEVELS } from '../logic/defi'
 import { Header, LogoFull, TopBar, imgUrl, NumInput, SectionTitle, Sheet, Toggle, confirmAction, toast, pressable } from '../ui/kit'
 import { IconBell, IconBook, IconQr, IconCheckList, IconChevron, IconClock, IconHistory, IconTrophy, IconUser, IconMonitor, IconDumbbell } from '../ui/icons'
 import { syncNow, unpair } from '../logic/pcsync'
@@ -191,6 +192,43 @@ export function SettingsSectionScreen({ section }: { section: SettingsSection })
             <Toggle on={s.achievements !== false} onChange={(v) => saveSettings({ achievements: v })} label="Succès" />
           </div>
         </div>
+        )}
+        {section === 'sessions' && (
+          <>
+            <SectionTitle>Défi du jour</SectionTitle>
+            <div className="card stack">
+              <div className="row">
+                <div className="grow">
+                  <div style={{ fontWeight: 600 }}>Défi du jour</div>
+                  <div className="small muted">Carte sur l’accueil : 4 exercices au poids du corps en bonus, pour de l’XP en plus</div>
+                </div>
+                <Toggle on={s.defi !== false} onChange={(v) => saveSettings({ defi: v })} label="Défi du jour" />
+              </div>
+              {s.defi !== false && (
+                <>
+                  <div className="field">
+                    <span>Difficulté proposée</span>
+                    <div className="seg">
+                      {DEFI_LEVELS.map((l) => (
+                        <button key={l} className={(s.defiLevel ?? 'normale') === l ? 'on' : ''} onClick={() => saveSettings({ defiLevel: l })}>{DEFI_LABEL[l]}</button>
+                      ))}
+                    </div>
+                    <div className="small faint">Changeable chaque jour sur la carte tant que le défi n’est pas commencé. Simple ×0,6, Difficile ×1,5 répétitions.</div>
+                  </div>
+                  <div className="row">
+                    <div className="grow">
+                      <div style={{ fontWeight: 600 }}>Éviter les muscles de la séance</div>
+                      <div className="small muted">Pas de jambes après une séance jambes, pas de haut du corps après une séance haut du corps</div>
+                    </div>
+                    <Toggle on={s.defiAvoid !== false} onChange={(v) => saveSettings({ defiAvoid: v })} label="Éviter les muscles de la séance" />
+                  </div>
+                  <div className="small muted">
+                    <b>Le bouclier :</b> un jour sans défi par semaine (lundi → dimanche) ne casse pas ta série de victoires. Se reposer fait partie de l’entraînement.
+                  </div>
+                </>
+              )}
+            </div>
+          </>
         )}
         {section === 'equipment' && <EquipmentSection />}
         {section === 'notifications' && <NotificationsSection />}
@@ -388,7 +426,7 @@ function PhoneLinkSection() {
 }
 
 function notifSummary(s: Settings): string {
-  const on = [s.notifRestEnd && 'fin du repos', s.notifIntervals && 'minuteur', s.notifDaily && `rappel ${s.notifDailyTime}`, s.notifRoutines && 'tâches'].filter(Boolean)
+  const on = [s.notifRestEnd && 'fin du repos', s.notifIntervals && 'minuteur', s.notifDaily && `rappel ${s.notifDailyTime}`, s.notifRoutines && 'tâches', s.notifDefi && 'défi'].filter(Boolean)
   return on.length ? on.join(' · ') : 'Aucune'
 }
 
@@ -428,6 +466,13 @@ function NotificationsSection() {
             </label>
             <NotifRow title="Seulement les jours de séance" sub="Selon ton planning ; rien si la séance est déjà faite" on={s.notifDailyPlannedOnly} onChange={(v) => saveSettings({ notifDailyPlannedOnly: v })} />
           </>
+        )}
+        <NotifRow title="Défi du jour" sub="Un rappel si le défi du jour n’est pas encore fait" on={!!s.notifDefi} onChange={(v) => saveSettings({ notifDefi: v })} />
+        {s.notifDefi && (
+          <label className="row">
+            <span className="grow" style={{ fontWeight: 600 }}>Heure du rappel</span>
+            <input className="input" type="time" style={{ width: 140 }} value={s.notifDefiTime ?? '19:00'} onChange={(e) => e.target.value && saveSettings({ notifDefiTime: e.target.value })} />
+          </label>
         )}
         <NotifRow title="Tâches à heure fixe" sub="Un rappel à l’heure de chaque tâche qui en a une" on={s.notifRoutines} onChange={(v) => saveSettings({ notifRoutines: v })} />
       </div>

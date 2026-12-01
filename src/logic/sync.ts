@@ -27,10 +27,11 @@ const COLLECTIONS = [
 const RECORDS = [
   ['routineLog', 'log'],
   ['planOverrides', 'ov'],
+  ['defis', 'defi'],
 ] as const
 const FIELDS = ['weekPlan', 'weekPlanB', 'lastFinisher', 'finishers'] as const
 /** Réglages communs aux deux appareils ; les autres (notifications, vibration, écran…) restent propres à chacun. */
-export const SYNCED_SETTINGS = ['name', 'defaultRestSec', 'abWeeks', 'weekAAnchor', 'finishersEnabled', 'theme', 'timerSound', 'exerciseMode', 'equipment'] as const satisfies readonly (keyof Settings)[]
+export const SYNCED_SETTINGS = ['name', 'defaultRestSec', 'abWeeks', 'weekAAnchor', 'finishersEnabled', 'theme', 'timerSound', 'exerciseMode', 'equipment', 'defi', 'defiLevel', 'defiAvoid'] as const satisfies readonly (keyof Settings)[]
 
 /**
  * Compteurs des succès (`settings.feats`) : ils ne font que monter, donc la fusion garde le plus
@@ -105,9 +106,9 @@ export function track(prev: AppData, next: AppData, now = Date.now()): SyncMeta 
     for (const id of before.keys()) removed(`${p}:${id}`)
   }
   for (const [field, p] of RECORDS) {
-    const a = prev[field] as Record<string, unknown>
-    const b = next[field] as Record<string, unknown>
-    if (a === b) continue
+    if (prev[field] === next[field]) continue
+    const a = (prev[field] ?? {}) as Record<string, unknown>
+    const b = (next[field] ?? {}) as Record<string, unknown>
     for (const k of Object.keys(b)) if (!(k in a) || a[k] !== b[k]) touched(`${p}:${k}`)
     for (const k of Object.keys(a)) if (!(k in b)) removed(`${p}:${k}`)
   }
@@ -165,8 +166,8 @@ export function merge(local: AppData, remote: AppData, now = Date.now(), opts: {
   result.sessions = [...result.sessions].sort((x, y) => y.startedAt - x.startedAt)
 
   for (const [field, p] of RECORDS) {
-    const a = local[field] as Record<string, unknown>
-    const b = remote[field] as Record<string, unknown>
+    const a = (local[field] ?? {}) as Record<string, unknown>
+    const b = (remote[field] ?? {}) as Record<string, unknown>
     const rec: Record<string, unknown> = {}
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
       const who = pick(`${p}:${k}`, k in a, k in b)

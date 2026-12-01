@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { DefiPcCard } from '../ui/Defi'
 import { useData } from '../data/store'
 import type { AppData, Routine, Session } from '../data/types'
 import { useNav } from '../nav'
@@ -86,6 +87,7 @@ export function PcHome({ onEmblem, extra }: { onEmblem?: () => void; extra?: Rea
         <div className="pc-grid">
           <div className="pc-col">
             <TodayCard data={data} today={today} />
+            <DefiPcCard />
             <TasksCard data={data} today={today} onEdit={setEditing} />
             {achievementsOn(data) && <LevelCard onOpen={() => nav.push({ name: 'achievements' })} />}
           </div>
