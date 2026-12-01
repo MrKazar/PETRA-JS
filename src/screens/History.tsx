@@ -10,7 +10,8 @@ import { overloadSuggestions } from '../logic/progress'
 import { OverloadCard } from '../ui/Overload'
 import { AmrapResultCard } from '../ui/Amrap'
 import { Empty, TopBar, confirmAction, pressable } from '../ui/kit'
-import { IconChevron, IconFlame, IconHistory, IconTrash } from '../ui/icons'
+import { IconChevron, IconFlame, IconHistory, IconTrash, IconTrophy } from '../ui/icons'
+import { formatDistance, newMoveRecords, sessionDistance } from '../logic/move'
 import { SessionGains, achievementsOn } from './Achievements'
 
 const fmtDate = (t: number) => new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -44,6 +45,7 @@ export function HistoryScreen() {
                       <div className="small muted cap">
                         {new Date(s.startedAt).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })} · {formatDuration(st.durationSec)} · {st.setsDone} séries
                         {st.volumeKg ? ` · ${Math.round(st.volumeKg)} kg` : ''}
+                        {sessionDistance(s).total ? ` · ${formatDistance(sessionDistance(s).total)}` : ''}
                       </div>
                     </div>
                     {s.finisher && <IconFlame style={{ width: 18, color: 'var(--khaki)' }} />}
@@ -97,6 +99,33 @@ export function SessionDetailScreen({ id }: { id: string }) {
           <div className="stat"><div className="v">{Math.round(st.volumeKg)}</div><div className="l">Volume (kg)</div></div>
         </div>
 
+        {(() => {
+          const d = sessionDistance(s)
+          const recs = newMoveRecords(s, data.sessions)
+          return (
+            <>
+              {d.total > 0 && (
+                <div className="card tight row">
+                  <div className="grow">
+                    <div className="eyebrow">Distance parcourue</div>
+                    <div style={{ fontWeight: 700, fontSize: 20 }}>{formatDistance(d.total)}</div>
+                  </div>
+                  {d.loaded > 0 && <div className="small muted" style={{ textAlign: 'right' }}>dont {formatDistance(d.loaded)}<br />en charge</div>}
+                </div>
+              )}
+              {recs.length > 0 && (
+                <div className="card tight row">
+                  <IconTrophy style={{ width: 22, color: 'var(--khaki)', flex: 'none' }} />
+                  <div className="grow">
+                    <div style={{ fontWeight: 600 }}>{recs.length > 1 ? `${recs.length} records` : 'Nouveau record'} en déplacement</div>
+                    {recs.map((r) => <div key={r} className="small muted">{r}</div>)}
+                  </div>
+                </div>
+              )}
+            </>
+          )
+        })()}
+
         {achievementsOn(data) && data.sessions.every((x) => x.startedAt <= s.startedAt) && <SessionGains sessionId={s.id} />}
 
         <SessionBody session={s} />
@@ -138,7 +167,7 @@ export function SessionDetailScreen({ id }: { id: string }) {
               <div key={i} className="row small" style={{ padding: '4px 0', borderTop: i ? '1px solid var(--line)' : undefined }}>
                 <span className="faint" style={{ width: 20, fontWeight: 700 }}>{i + 1}</span>
                 <span className="muted grow">{e.parts ? 'Tour' : PHASE_LABEL[set.phase]}</span>
-                <span style={{ fontWeight: 600 }}>{describeSet(set, e.parCote)}</span>
+                <span style={{ fontWeight: 600 }}>{describeSet(set, e.parCote, e.move)}</span>
               </div>
             ))}
           </div>

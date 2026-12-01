@@ -14,7 +14,7 @@ export interface Progress {
 let last: { key: unknown[]; p: Progress } | undefined
 
 export function progress(data: AppData): Progress {
-  const key = [data.sessions, data.programs, data.routines, data.routineLog, data.settings]
+  const key = [data.sessions, data.programs, data.routines, data.routineLog, data.settings, data.defis]
   if (last && last.key.every((k, i) => k === key[i])) return last.p
   const ev = evaluate(data)
   const p = { level: ev.level.level, secrets: ev.list.filter((a) => a.def.family === 'secrets' && a.reached > 0).map((a) => a.def.id) }

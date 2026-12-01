@@ -1,7 +1,8 @@
-import type { ActiveSession, IntervalStep, IntervalTimer, PartSet, PlannedSet, SupersetPart, Program, ProgramExercise, Session, SessionExercise, SessionSet } from '../data/types'
+import type { ActiveSession, IntervalStep, IntervalTimer, MoveMeasure, PartSet, PlannedSet, SupersetPart, Program, ProgramExercise, Session, SessionExercise, SessionSet } from '../data/types'
 import { uid } from './util'
 import { isCardio } from '../data/catalog'
 import { AMRAP_PREP_SEC, commitExercise } from './amrap'
+import { describeMove, formatChrono, isMoveUnit, moveSetSec } from './move'
 
 export function startFrom(program: Program | null, now = Date.now()): ActiveSession {
   const exercises = (program?.exercises ?? []).map(toSessionExercise)
@@ -140,6 +141,8 @@ const liftsWithLoad = (e: Pick<ProgramExercise, 'usesLoad' | 'parts' | 'group' |
 export function replaceExercise(s: ActiveSession, exId: string, next: ProgramExercise): ActiveSession {
   return {
     ...s,
+    // Exercice remplacé : la séance ne suit plus le programme à la lettre (succès « Psychorigide »).
+    order: s.order?.filter((id) => id !== exId),
     exercises: s.exercises.map((e) => {
       if (e.id !== exId) return e
       const keep = liftsWithLoad(e) && liftsWithLoad(next)
@@ -181,8 +184,12 @@ export function nextPending(s: Pick<Session, 'exercises'>): { exercise: SessionE
   return undefined
 }
 
-export function describeSet(set: PlannedSet, parCote = false): string {
+export function describeSet(set: PlannedSet, parCote = false, move?: MoveMeasure): string {
   if (set.parts) return set.parts.map(describePart).join(' + ')
+  if (isMoveUnit(set.unit)) {
+    const what = describeMove(set, move) + (set.chronoSec ? ` en ${formatChrono(set.chronoSec)}` : '')
+    return set.weight ? `${what} × ${set.weight} kg` : what
+  }
   if (set.durationSec != null) {
     const m = Math.floor(set.durationSec / 60)
     const sec = set.durationSec % 60
@@ -227,7 +234,7 @@ export function statsOf(s: Session, now = Date.now()): SessionStats {
       if (!set.done) continue
       any = true
       setsDone++
-      if (set.reps && set.weight) volumeKg += set.reps * set.weight * (e.parCote ? 2 : 1)
+      if (set.reps && set.weight && !isMoveUnit(set.unit)) volumeKg += set.reps * set.weight * (e.parCote ? 2 : 1)
       set.parts?.forEach((p, i) => {
         if (p.reps && p.weight) volumeKg += p.reps * p.weight * (e.parts?.[i]?.parCote ? 2 : 1)
       })
@@ -283,7 +290,7 @@ export function personalRecords(sessions: Session[]): PersonalRecord[] {
       if (e.parts || isCardio(e)) continue
       const key = e.catalogId ?? e.name.toLowerCase()
       for (const set of e.sets) {
-        if (!set.done) continue
+        if (!set.done || isMoveUnit(set.unit)) continue // en déplacement : records à part (moveRecords)
         const cur = map.get(key)
         if (set.weight && set.reps) {
           const rm = set.weight * (1 + set.reps / 30)
@@ -339,8 +346,9 @@ export function estimateDuration(program: Pick<Program, 'exercises'>, defaultRes
     ex.sets.forEach((set, i) => {
       const work = set.parts
         ? Math.max(MIN_SET_SEC, set.parts.reduce((n, p, k) => n + (p.durationSec ?? (p.reps ?? 10) * SEC_PER_REP * (ex.parts?.[k]?.parCote ? 2 : 1)), 0))
+        : isMoveUnit(set.unit) ? moveSetSec(set, ex.move)
         : set.durationSec ?? Math.max(MIN_SET_SEC, (set.toFailure ? 12 : set.reps ?? 10) * SEC_PER_REP)
-      total += work * (ex.parCote && set.durationSec == null ? 2 : 1)
+      total += work * (ex.parCote && set.durationSec == null && !isMoveUnit(set.unit) ? 2 : 1)
       const lastOfEx = i === ex.sets.length - 1
       if (lastOfEx && e === program.exercises.length - 1) return
       const rest = set.restSec ?? ex.restSec
@@ -474,7 +482,7 @@ export function repCircuit(s: Pick<Session, 'exercises'>, withFollowing: boolean
   for (let i = start; i < s.exercises.length; i++) {
     const ex = s.exercises[i]
     const pending = ex.sets.filter((x) => !x.done)
-    if (ex.usesLoad !== false || !pending.length || pending.some((x) => x.durationSec != null)) break
+    if (ex.usesLoad !== false || !pending.length || pending.some((x) => x.durationSec != null || isMoveUnit(x.unit))) break
     out.push(ex)
     if (!withFollowing) break
   }

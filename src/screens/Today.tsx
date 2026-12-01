@@ -15,6 +15,7 @@ import { bumpFeats, saveSettings } from '../logic/actions'
 import { themeOf } from '../ui/theme'
 import { isDesktop } from '../logic/desktop'
 import { PcHome } from './PcHome'
+import { DefiCard, showDefi } from '../ui/Defi'
 
 function greeting(name: string): string {
   const hello = new Date().getHours() >= 18 ? 'Bonsoir' : 'Bonjour'
@@ -164,6 +165,8 @@ export function TodayScreen() {
             </div>
           </div>
         )}
+
+        {showDefi(data) && <DefiCard />}
 
         <div className="card">
           <SectionTitle>Progression quotidienne</SectionTitle>

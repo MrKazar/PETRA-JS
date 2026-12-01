@@ -54,13 +54,11 @@ describe('écran d’attente (1.4.0.1)', () => {
 })
 
 describe('finishers en 3D', () => {
-  // Exercices de finisher à faire dans la page Exécutions PETRA 3D (pas encore dans le catalogue).
-  const A_FAIRE = ['releve_jambes_sol', 'planche_haute', 'elevations_y_sol', 'position_basse_pompe', 'squat_sumo_pdc', 'fentes_arriere_pdc', 'bras_croix', 'cercles_bras', 'maintien_haut_dips']
-  it('chaque exercice des finishers a une animation, ou est à faire', () => {
+  it('chaque exercice des finishers a son animation', () => {
     const items = [...DEFAULT_FINISHERS.flatMap((f) => f.items), ...Object.values(FINISHER_EXERCISES).flat()]
     const sans = items.filter((it) => {
       const id = finisherAnimId(it)
-      return !id || !(ANIM_CUES[id] || A_FAIRE.includes(id))
+      return !id || !ANIM_CUES[id]
     })
     expect(sans.map((x) => x.name)).toEqual([])
   })

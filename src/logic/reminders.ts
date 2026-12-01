@@ -38,5 +38,13 @@ export function computeReminders(data: AppData, now = Date.now()): Reminder[] {
       }
     }
   }
+  if (s.notifDefi && s.defi !== false) {
+    for (let i = 0; i < 7; i++) {
+      const key = addDays(today, i)
+      // Défi déjà fini ce jour-là : pas de rappel.
+      if (data.defis?.[key]?.doneAt) continue
+      out.push({ at: at(key, s.notifDefiTime ?? '19:00'), title: 'Défi du jour', body: 'Ton défi bonus t’attend : quelques minutes pour de l’XP en plus.' })
+    }
+  }
   return out.filter((x) => x.at > now).sort((a, b) => a.at - b.at)
 }

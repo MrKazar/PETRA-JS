@@ -20,7 +20,8 @@ import { ShareSheet } from '../ui/Share'
 import { shareProgram } from '../logic/share'
 import { overloadSuggestion } from '../logic/progress'
 import { OverloadCard } from '../ui/Overload'
-import { Empty, NumInput, Sheet, TopBar, confirmAction, toast } from '../ui/kit'
+import { Empty, NumInput, Sheet, Toggle, TopBar, confirmAction, toast } from '../ui/kit'
+import { LEG_CHOICES, canMove, formatDistance, moveKind, rememberedLeg, setDistanceM, withMoveKind, type MoveKind } from '../logic/move'
 import { IconQr, IconCopy, IconDown, IconDumbbell, IconEdit, IconHistory, IconPlay, IconPlus, IconTrash, IconUp, IconX } from '../ui/icons'
 
 export function ProgramDetailScreen({ id }: { id: string }) {
@@ -267,6 +268,11 @@ const hasWorkLoad = (e: ProgramExercise) => hasLoad(e) && e.sets.some((s) => s.p
 
 /** Volume total d'un exercice : répétitions cumulées, ou durée cumulée pour les séries en temps. */
 function totalOf(e: ProgramExercise): string {
+  if (e.move) {
+    const ref = e.sets.find((x) => x.phase !== 'chauffe') ?? e.sets[0]
+    const what = !ref ? '' : e.move.mode === 'ar' ? `${ref.reps ?? '—'} A/R de ${e.move.legM ?? 20} m` : formatDistance(ref.reps ?? 0)
+    return `${what ? ` · ${what}` : ''}${e.move.chrono ? ' · chrono' : ''}`
+  }
   const reps = e.sets.reduce((n, s) => n + (s.durationSec == null && !s.toFailure ? s.reps ?? 0 : 0), 0)
   const sec = e.sets.reduce((n, s) => n + (s.durationSec ?? 0), 0)
   const parts = [reps ? `${reps} reps${e.parCote ? ' par côté' : ''}` : '', sec ? formatDuration(sec) : ''].filter(Boolean)
@@ -286,6 +292,61 @@ function RenameSheet({ open, initial, onClose, onSave }: { open: boolean; initia
 }
 
 const PHASES: Phase[] = ['chauffe', 'travail', 'hypertrophie', 'serie']
+
+const MOVE_KINDS: { kind: MoveKind; label: string }[] = [
+  { kind: 'temps', label: 'Temps' },
+  { kind: 'distance', label: 'Distance' },
+  { kind: 'ar', label: 'Allers-retours' },
+  { kind: 'reps', label: 'Rép.' },
+]
+
+/** Exercice en déplacement : comment on le mesure (temps, distance, allers-retours, répétitions), longueur d'un aller, chrono. */
+function MoveFields({ e, onChange }: { e: ProgramExercise; onChange: (e: ProgramExercise) => void }) {
+  const data = useData()
+  const kind = moveKind(e)
+  const [custom, setCustom] = useState(false)
+  const leg = e.move?.legM ?? 20
+  const pick = (k: MoveKind) => {
+    if (k === kind) return
+    const next = withMoveKind(e, k, rememberedLeg(data.programs, e) ?? leg)
+    onChange(next.usesLoad !== false && next.workLoad ? withWorkLoad(next, next.workLoad) : next)
+  }
+  return (
+    <>
+      <div className="field">
+        <span>Mesurer en</span>
+        <div className="seg move-seg">
+          {MOVE_KINDS.map((m) => <button key={m.kind} className={kind === m.kind ? 'on' : ''} onClick={() => pick(m.kind)}>{m.label}</button>)}
+        </div>
+      </div>
+      {e.move?.mode === 'ar' && (
+        <div className="field">
+          <span>Longueur d’un aller</span>
+          <div className="seg move-seg">
+            {LEG_CHOICES.map((m) => <button key={m} className={!custom && leg === m ? 'on' : ''} onClick={() => { setCustom(false); onChange({ ...e, move: { ...e.move!, legM: m } }) }}>{m} m</button>)}
+            <button className={custom || !LEG_CHOICES.includes(leg) ? 'on' : ''} onClick={() => setCustom(true)}>…</button>
+          </div>
+          {(custom || !LEG_CHOICES.includes(leg)) && (
+            <div className="row" style={{ gap: 6, marginTop: 6 }}>
+              <NumInput value={leg} width={70} label="Longueur d’un aller en mètres" onChange={(v) => v && v > 0 && onChange({ ...e, move: { ...e.move!, legM: Math.round(v) } })} />
+              <span className="small faint">m</span>
+            </div>
+          )}
+          <div className="small muted" style={{ marginTop: 6 }}>1 aller-retour = {formatDistance(leg * 2)}. La longueur est gardée pour cet exercice.</div>
+        </div>
+      )}
+      {e.move && (
+        <div className="row">
+          <div className="grow">
+            <div style={{ fontWeight: 600 }}>Chronométrer chaque série</div>
+            <div className="small muted">Le temps mis compte pour un record « le plus rapide ».</div>
+          </div>
+          <Toggle on={!!e.move.chrono} label="Chronométrer chaque série" onChange={(v) => onChange({ ...e, move: { ...e.move!, chrono: v || undefined } })} />
+        </div>
+      )}
+    </>
+  )
+}
 
 export function ExerciseEditor({ exercise, onChange, onClose, onDelete }: { exercise: ProgramExercise; onChange: (e: ProgramExercise) => void; onClose: () => void; onDelete: () => void }) {
   const e = exercise
@@ -350,7 +411,31 @@ export function ExerciseEditor({ exercise, onChange, onClose, onDelete }: { exer
             </div>
           </div>
         )}
-        {isCardio(e) ? (
+        {canMove(e) && <MoveFields e={e} onChange={onChange} />}
+        {e.move ? (
+          <>
+            <div className="small muted">Séries en {e.move.mode === 'ar' ? 'allers-retours' : 'mètres'}{e.usesLoad !== false ? ' · kg' : ''} · repos</div>
+            <div>
+              {e.sets.map((s, i) => (
+                <div key={i} className="row" style={{ gap: 6, padding: '6px 0', borderTop: i ? '1px solid var(--line)' : undefined }}>
+                  <select className="input" style={{ minHeight: 40, padding: '6px 8px', flex: 1, minWidth: 0 }} value={s.phase} onChange={(ev) => setSet(i, { phase: ev.target.value as Phase })}>
+                    {PHASES.map((p) => <option key={p} value={p}>{PHASE_LABEL[p]}</option>)}
+                  </select>
+                  <NumInput value={s.reps} onChange={(v) => setSet(i, { reps: v })} width={50} label={e.move!.mode === 'ar' ? 'Allers-retours' : 'Mètres'} />
+                  <span className="small faint">{s.unit}</span>
+                  {e.usesLoad !== false && <NumInput value={s.weight} onChange={(v) => setSet(i, { weight: v })} width={52} placeholder="kg" />}
+                  <NumInput value={s.restSec ?? e.restSec} width={46} onChange={(v) => setSet(i, { restSec: Math.max(0, Math.round(v ?? 0)) })} />
+                  <span className="small faint">s</span>
+                  <button className="icon-btn" style={{ width: 30 }} aria-label="Retirer la série" onClick={() => onChange({ ...e, sets: e.sets.filter((_, j) => j !== i) })}>
+                    <IconX />
+                  </button>
+                </div>
+              ))}
+            </div>
+            {e.move.mode === 'ar' && e.sets.length > 0 && <div className="small faint">Par série : {e.sets.map((x) => formatDistance(setDistanceM(x, e.move) ?? 0)).join(' · ')}</div>}
+            <button className="btn" onClick={addSet}><IconPlus /> Série</button>
+          </>
+        ) : isCardio(e) ? (
           <CardioFields plan={cardioPlanOf(e.sets)} onChange={(p) => onChange({ ...e, sets: cardioSets(p), restSec: p.mode === 'duree' ? 0 : p.repos_sec })} />
         ) : isPdc(e) ? (
           <PdcFields plan={pdcPlanOf(e.sets)} parCote={e.parCote} onChange={(p) => onChange({ ...e, sets: pdcSets(p), restSec: p.repos_sec })} />

@@ -402,6 +402,8 @@ describe('confort de séance', () => {
     expect(inPlannedOrder(doAll(s, [b, a]))).toBe(false)
     // Reporté puis fait plus tard : l'ordre n'est plus respecté.
     expect(inPlannedOrder(doAll(moveLater(s, a), [b, a]))).toBe(false)
+    // Exercice remplacé : plus pile le programme.
+    expect(inPlannedOrder(doAll(replaceExercise(s, a, exerciseFromCatalog(byId('dev_decline_halteres'), 30)), [a, b]))).toBe(false)
     // Séance incomplète.
     expect(inPlannedOrder(finalize(completeSet(completeSet(s, a, 0, 1), a, 1, 2), 3))).toBe(false)
     // Ancienne séance sans ordre gardé : comparée au programme.
