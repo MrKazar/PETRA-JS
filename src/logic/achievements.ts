@@ -11,7 +11,7 @@ import { addDays, dateKey, parseKey } from './util'
 import { themesShown } from '../ui/theme'
 import { amrapKey, better, scoreOf, type AmrapScore } from './amrap'
 import { DEFI_XP, defiStats } from './defi'
-import { sessionDistance } from './move'
+import { isMoveUnit, sessionDistance } from './move'
 
 /**
  * Succès et XP (PETRA 1.3.13). Tout se calcule à partir de l'historique déjà enregistré : les
@@ -317,7 +317,8 @@ export function factsOf(data: AppData, now = Date.now()): Facts {
         if (!set.unit) sessionReps += reps
         if (set.durationSec && (cardio || set.phase === 'cardio' || set.phase === 'effort')) f.cardioMin += set.durationSec / 60
         if (set.timer && set.durationSec) f.timerMin += set.durationSec / 60
-        if (e.parts?.length || cardio || set.phase === 'chauffe') continue
+        // En déplacement (m, A/R) : ni 1RM ni record en répétitions (records à part, moveRecords).
+        if (e.parts?.length || cardio || set.phase === 'chauffe' || isMoveUnit(set.unit)) continue
         if (set.weight && set.reps) {
           sessionMax[key] = Math.max(sessionMax[key] ?? 0, set.weight)
           const rm = e1rm(set.weight, set.reps)
