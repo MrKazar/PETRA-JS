@@ -93,6 +93,10 @@ describe('Exercices en déplacement', () => {
     const a = evaluate(data).list.find((x) => x.def.id === 'km_porte')!
     expect(a.value).toBe(1600)
     expect(a.reached).toBe(1)
+    // Pas de faux 1RM ni de record en répétitions à partir des allers-retours ou des mètres.
+    const ev = evaluate(data)
+    expect(ev.facts.best1RM.farmer_walk).toBeUndefined()
+    expect(ev.facts.bestReps.farmer_walk).toBeUndefined()
   })
 
   it('partage QR : la mesure voyage avec le programme', async () => {
