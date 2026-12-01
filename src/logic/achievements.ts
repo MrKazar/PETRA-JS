@@ -10,6 +10,7 @@ import { inPlannedOrder } from './session'
 import { addDays, dateKey, parseKey } from './util'
 import { themesShown } from '../ui/theme'
 import { amrapKey, better, scoreOf, type AmrapScore } from './amrap'
+import { DEFI_XP, defiStats } from './defi'
 
 /**
  * Succès et XP (PETRA 1.3.13). Tout se calcule à partir de l'historique déjà enregistré : les
@@ -29,6 +30,7 @@ export type Family =
   | 'corps'
   | 'finishers'
   | 'outils'
+  | 'defis'
   | 'moments'
   | 'secrets'
 
@@ -43,6 +45,7 @@ export const FAMILIES: { id: Family; label: string }[] = [
   { id: 'explorateur', label: 'Explorateur' },
   { id: 'corps', label: 'Carte du corps' },
   { id: 'finishers', label: 'Finishers, supersets et AMRAP' },
+  { id: 'defis', label: 'Défis du jour' },
   { id: 'moments', label: 'Moments' },
   { id: 'outils', label: 'Outils et routines' },
   { id: 'secrets', label: 'Secrets' },
@@ -162,6 +165,20 @@ export interface Facts {
   perfectRun: number
   phoenix: boolean
   dayAfterRecord: boolean
+  /** Défis du jour (1.4.5) : réussis, par difficulté, série, semaines pleines, avec une séance, jours de repos. */
+  defis: number
+  defiSimple: number
+  defiDifficile: number
+  defiLevels: number
+  defiStreak: number
+  defiFullWeeks: number
+  defiDouble: number
+  defiRest: number
+  defiXp: number
+  /** Secrets : 30 jours d'affilée sans bouclier, défi fini entre 23 h 30 et minuit, Difficile avant 7 h. */
+  defiPure30: boolean
+  defiLate: boolean
+  defiDawn: boolean
 }
 
 const hourOf = (t: number) => new Date(t).getHours()
@@ -207,6 +224,8 @@ export function factsOf(data: AppData, now = Date.now()): Facts {
     supersetSessions: 0, circuit: 0, amraps: 0, amrapRecords: 0, routineDays: 0, early: 0, late: 0, weekend: 0, monthsOfYear: 0,
     dates: new Set(), monthDays: new Set(), friday13: false, fullMoon: false, night: false, mirror: false, anniversary: false,
     hundredTen: false, thermopyles: false, perfectRun: 0, phoenix: false, dayAfterRecord: false,
+    defis: 0, defiSimple: 0, defiDifficile: 0, defiLevels: 0, defiStreak: 0, defiFullWeeks: 0, defiDouble: 0, defiRest: 0, defiXp: 0,
+    defiPure30: false, defiLate: false, defiDawn: false,
   }
   const xpDays = new Set<string>()
   const catalog = new Set<string>()
@@ -383,6 +402,26 @@ export function factsOf(data: AppData, now = Date.now()): Facts {
     const list = routinesFor(data, day)
     if (list.length && list.every((r) => r.status === 'fait')) f.routineDays++
   }
+  // Défis du jour
+  const ds = defiStats(data, dateKey(new Date(now)))
+  const levels = new Set<string>()
+  for (const [day, lv] of ds.won) {
+    const d = data.defis![day]
+    f.defis++
+    f.defiXp += DEFI_XP[lv]
+    levels.add(lv)
+    if (lv === 'simple') f.defiSimple++
+    if (lv === 'difficile') f.defiDifficile++
+    if (f.dates.has(day)) f.defiDouble++
+    else if (!programFor(data, day)) f.defiRest++
+    const end = new Date(d.doneAt!)
+    if (end.getHours() === 23 && end.getMinutes() >= 30) f.defiLate = true
+    if (lv === 'difficile' && end.getHours() < 7 && dateKey(end) === day) f.defiDawn = true
+  }
+  f.defiLevels = levels.size
+  f.defiStreak = ds.best
+  f.defiFullWeeks = ds.fullWeeks
+  f.defiPure30 = ds.bestPure >= 30
   return f
 }
 
@@ -519,6 +558,14 @@ export const DEFS: Def[] = [
   D('finishers', 'gear', 'circuit', 'Circuit training', 'Un circuit de 4 exercices ou plus terminé', [1], (f) => f.circuit),
   D('finishers', 'clock', 'amrap', 'Autant que possible', 'AMRAP terminés', [1, 10, 50], (f) => f.amraps),
   D('finishers', 'trophy', 'un_de_plus', 'Toujours un de plus', 'Records d’AMRAP battus', [1, 5, 15], (f) => f.amrapRecords),
+  D('defis', 'star', 'defi_releve', 'Défi relevé', 'Défis du jour réussis', [1, 10, 25, 50, 100, 365], (f) => f.defis),
+  D('defis', 'flame', 'serie_victoires', 'Série de victoires', 'Jours de défi d’affilée (le bouclier couvre un jour par semaine)', [3, 7, 30, 100, 365], (f) => f.defiStreak, (v) => `${v} j`),
+  D('defis', 'trophy', 'sans_filet', 'Sans filet', 'Défis réussis en Difficile', [1, 10, 50, 100], (f) => f.defiDifficile),
+  D('defis', 'shield', 'tranquille', 'Tranquille mais sûr', 'Défis réussis en Simple', [10, 50], (f) => f.defiSimple),
+  D('defis', 'star', 'tous_terrains', 'Tous terrains', 'Un défi réussi dans chaque difficulté', [3], (f) => f.defiLevels, (v) => `${v} difficultés`),
+  D('defis', 'calendar', 'semaine_pleine', 'Semaine pleine', '7 défis réussis sur 7 d’une semaine, sans bouclier', [1, 4, 12], (f) => f.defiFullWeeks),
+  D('defis', 'trophy', 'double', 'Doublé', 'Séance et défi le même jour', [10, 50, 100], (f) => f.defiDouble),
+  D('defis', 'clock', 'repos_actif', 'Repos actif', 'Défi réussi un jour sans séance prévue', [10, 50], (f) => f.defiRest),
   D('moments', 'clock', 'leve_tot', 'Lève-tôt', 'Séances commencées avant 7 h', [1, 10, 50], (f) => f.early),
   D('moments', 'clock', 'oiseau_nuit', 'Oiseau de nuit', 'Séances commencées après 21 h', [1, 10, 50], (f) => f.late),
   D('moments', 'calendar', 'week_end', 'Week-end', 'Séances le samedi ou le dimanche', [10, 50], (f) => f.weekend),
@@ -551,6 +598,9 @@ export const DEFS: Def[] = [
     return themesShown({ ...d.settings, devThemes: false }).every((t) => tried.has(t.id))
   }),
   S('utile_demain', 'Plus utile demain', 'Séance le lendemain d’un record battu', 'La devise, au pied de la lettre', (f) => f.dayAfterRecord),
+  S('inarretable', 'Inarrêtable', '30 défis du jour d’affilée sans jamais utiliser le bouclier', 'Pas un seul jour de répit', (f) => f.defiPure30),
+  S('juste_a_temps', 'Juste à temps', 'Finir le défi du jour entre 23 h 30 et minuit', 'Sur le fil', (f) => f.defiLate),
+  S('aube_spartiate', 'Aube spartiate', 'Réussir un défi en Difficile avant 7 h', 'Avant le lever du soleil', (f) => f.defiDawn),
   // Ces deux-là dépendent des autres succès : calculés à part dans evaluate().
   S('premier_platine', 'Premier platine', 'Obtenir une première médaille de platine', 'Plus précieux que l’or', () => false),
   S('legende', 'Légende', 'Atteindre le niveau 100 : débloque le thème Immortel', 'Au sommet de l’Olympe', () => false),
@@ -628,7 +678,7 @@ export function evaluate(data: AppData, now = Date.now()): Evaluation {
   const platinum = list.some((a) => a.def.family !== 'secrets' && a.reached > 0 && Array.from({ length: a.reached }, (_, i) => metalOf(i, a.def.tiers.length)).includes('platine'))
   setSecret(list, 'premier_platine', platinum)
   const activityXp =
-    facts.xpSessions * ACTIVITY_XP.session + facts.perfect * ACTIVITY_XP.perfect + facts.records * ACTIVITY_XP.record + facts.finishers * ACTIVITY_XP.finisher + facts.weeksHeld * ACTIVITY_XP.week
+    facts.xpSessions * ACTIVITY_XP.session + facts.perfect * ACTIVITY_XP.perfect + facts.records * ACTIVITY_XP.record + facts.finishers * ACTIVITY_XP.finisher + facts.weeksHeld * ACTIVITY_XP.week + facts.defiXp
   let medalXp = list.reduce((n, a) => n + medalXpOf(a), 0)
   let level = levelFor(activityXp + medalXp)
   if (level.level >= MAX_LEVEL) {
@@ -664,6 +714,22 @@ export interface Gain {
 export function gainsOf(data: AppData, sessionId: string): { gains: Gain[]; xp: number; before: Level; after: Level } {
   const without: AppData = { ...data, sessions: data.sessions.filter((s) => s.id !== sessionId) }
   const a = evaluate(without)
+  const b = evaluate(data)
+  const had = new Set(reachedKeys(a.list))
+  const gains: Gain[] = []
+  for (const x of b.list) {
+    for (let i = 0; i < x.reached; i++) {
+      if (!had.has(`${x.def.id}:${i}`)) gains.push({ achievement: x, tier: i, metal: x.def.family === 'secrets' ? 'or' : metalOf(i, x.def.tiers.length) })
+    }
+  }
+  return { gains, xp: b.xp - a.xp, before: a.level, after: b.level }
+}
+
+/** Médailles et XP gagnées par le défi du jour `day` : comparaison sans / avec. */
+export function gainsOfDefi(data: AppData, day: string): { gains: Gain[]; xp: number; before: Level; after: Level } {
+  const defis = { ...(data.defis ?? {}) }
+  delete defis[day]
+  const a = evaluate({ ...data, defis })
   const b = evaluate(data)
   const had = new Set(reachedKeys(a.list))
   const gains: Gain[] = []

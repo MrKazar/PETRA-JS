@@ -99,7 +99,7 @@ export default function App() {
   // Rappels (séance du jour, tâches à heure fixe) reprogrammés quand le planning ou les réglages changent.
   const st = data.settings
   setNotifVibration(st.notifVibrate)
-  const reminderKey = JSON.stringify([st.notifVibrate, st.notifDaily, st.notifDailyTime, st.notifDailyPlannedOnly, st.notifRoutines, st.abWeeks, st.weekAAnchor, data.routines, data.weekPlan, data.weekPlanB, data.planOverrides, data.programs.map((p) => [p.id, p.name]), data.sessions[0]?.startedAt, dateKey()])
+  const reminderKey = JSON.stringify([st.notifVibrate, st.notifDaily, st.notifDailyTime, st.notifDailyPlannedOnly, st.notifRoutines, st.notifDefi, st.notifDefiTime, st.defi, data.defis?.[dateKey()]?.doneAt, st.abWeeks, st.weekAAnchor, data.routines, data.weekPlan, data.weekPlanB, data.planOverrides, data.programs.map((p) => [p.id, p.name]), data.sessions[0]?.startedAt, dateKey()])
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     const id = window.setTimeout(() => scheduleReminders(computeReminders(getData())), 800)

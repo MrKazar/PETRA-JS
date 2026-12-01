@@ -30,8 +30,8 @@ describe('succès', () => {
     expect(ev.xp).toBe(0)
     expect(ev.level).toMatchObject({ level: 1, title: 'Recrue', into: 0, need: 100 })
     expect(new Set(DEFS.map((d) => d.id)).size).toBe(DEFS.length)
-    expect(DEFS.filter((d) => d.family !== 'secrets')).toHaveLength(51)
-    expect(DEFS.filter((d) => d.family === 'secrets')).toHaveLength(22)
+    expect(DEFS.filter((d) => d.family !== 'secrets')).toHaveLength(59)
+    expect(DEFS.filter((d) => d.family === 'secrets')).toHaveLength(25)
   })
 
   it('rétroactif : séances, records, clubs, tonnage', () => {
