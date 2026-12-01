@@ -99,10 +99,10 @@ export function setActive(next: ActiveSession, prev?: ActiveSession) {
   if (restChanged) {
     if (next.rest && next.rest.endsAt > Date.now() && getData().settings.notifRestEnd) {
       const up = nextPending(next)
-      const upNext = up ? `À toi : ${up.exercise.name} · ${describeSet(up.exercise.sets[up.index], up.exercise.parCote)}` : 'Série suivante !'
+      const upNext = up ? `À toi : ${up.exercise.name} · ${describeSet(up.exercise.sets[up.index], up.exercise.parCote, up.exercise.move)}` : 'Série suivante !'
       scheduleRestEnd(next.rest.endsAt, upNext)
       // Compte à rebours visible écran verrouillé, avec « +15 s » et « Passer ».
-      showRestCountdown(next.rest.endsAt, `Repos · ${next.programName}`, up ? `Ensuite : ${up.exercise.name} · ${describeSet(up.exercise.sets[up.index], up.exercise.parCote)}` : 'Ensuite : série suivante')
+      showRestCountdown(next.rest.endsAt, `Repos · ${next.programName}`, up ? `Ensuite : ${up.exercise.name} · ${describeSet(up.exercise.sets[up.index], up.exercise.parCote, up.exercise.move)}` : 'Ensuite : série suivante')
     } else {
       cancelRestEnd()
       hideRestCountdown()

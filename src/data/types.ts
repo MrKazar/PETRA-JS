@@ -29,6 +29,8 @@ export interface PlannedSet {
   restSec?: number
   /** Superset : répétitions / charge de chaque exercice du combiné pour ce tour (même ordre que parts). */
   parts?: PartSet[]
+  /** Exercice en déplacement chronométré : temps mis pour la série, en secondes (dixièmes). */
+  chronoSec?: number
 }
 
 export interface PartSet {
@@ -68,6 +70,17 @@ export interface ProgramExercise {
   parts?: SupersetPart[]
   /** Bloc AMRAP (1.4.3) : le circuit `parts` en boucle pendant capSec. Au programme, une seule série = un tour type. */
   amrap?: Amrap
+  /** Exercice en déplacement mesuré en distance ou en allers-retours (les séries ont alors unit « m » ou « A/R »). */
+  move?: MoveMeasure
+}
+
+/** Mesure d'un exercice en déplacement : mètres par série, ou allers-retours d'une longueur donnée. */
+export interface MoveMeasure {
+  mode: 'distance' | 'ar'
+  /** Longueur d'un aller, en mètres (allers-retours). */
+  legM?: number
+  /** Chaque série est chronométrée (record « le plus rapide »). */
+  chrono?: boolean
 }
 
 /**

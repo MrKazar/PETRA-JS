@@ -11,6 +11,7 @@ import { addDays, dateKey, parseKey } from './util'
 import { themesShown } from '../ui/theme'
 import { amrapKey, better, scoreOf, type AmrapScore } from './amrap'
 import { DEFI_XP, defiStats } from './defi'
+import { sessionDistance } from './move'
 
 /**
  * Succès et XP (PETRA 1.3.13). Tout se calcule à partir de l'historique déjà enregistré : les
@@ -147,6 +148,8 @@ export interface Facts {
   /** AMRAP enregistrés, et records d'AMRAP battus (1.4.3). */
   amraps: number
   amrapRecords: number
+  /** Mètres parcourus avec une charge (exercices en déplacement, 1.4.5). */
+  loadedM: number
   routineDays: number
   early: number
   late: number
@@ -221,7 +224,7 @@ export function factsOf(data: AppData, now = Date.now()): Facts {
     tonnage: 0, sets: 0, reps: 0, bestSessionTonnage: 0, records: 0, bestRecordsInSession: 0, loadIncreases: 0, bestProgressPct: 0,
     best1RM: {}, bestReps: {}, bestSec: {}, cardioMin: 0, timerMin: 0, catalogIds: 0, kinds: 0, zonesWorked: 0, fullWeeks: 0,
     specialists: 0, balanced: 0, finishers: 0, finisherTypes: 0, finisherIdsDone: 0, finisherTotal: 0, finisherRun: 0,
-    supersetSessions: 0, circuit: 0, amraps: 0, amrapRecords: 0, routineDays: 0, early: 0, late: 0, weekend: 0, monthsOfYear: 0,
+    supersetSessions: 0, circuit: 0, amraps: 0, amrapRecords: 0, loadedM: 0, routineDays: 0, early: 0, late: 0, weekend: 0, monthsOfYear: 0,
     dates: new Set(), monthDays: new Set(), friday13: false, fullMoon: false, night: false, mirror: false, anniversary: false,
     hundredTen: false, thermopyles: false, perfectRun: 0, phoenix: false, dayAfterRecord: false,
     defis: 0, defiSimple: 0, defiDifficile: 0, defiLevels: 0, defiStreak: 0, defiFullWeeks: 0, defiDouble: 0, defiRest: 0, defiXp: 0,
@@ -337,6 +340,7 @@ export function factsOf(data: AppData, now = Date.now()): Facts {
       }
     }
     if (s.exercises.some((e) => e.parts?.length && !e.amrap && e.sets.some((x) => x.done))) f.supersetSessions++
+    f.loadedM += sessionDistance(s).loaded
     // AMRAP : un score meilleur que le précédent record du même AMRAP compte comme un record.
     for (const e of s.exercises) {
       const sc = e.amrap && scoreOf(e)
@@ -543,6 +547,7 @@ export const DEFS: Def[] = [
   D('pdc', 'fist', 'gainage', 'Gainage', 'Meilleur temps de gainage planche', [60, 120, 180, 300], (f) => best(f.bestSec, PLANK), (v) => min(v / 60)),
   D('pdc', 'fist', 'burpees', 'Burpees', 'Burpees d’affilée en une série', [20, 30, 50], (f) => best(f.bestReps, BURPEES)),
   D('cardio', 'heart', 'endurance', 'Endurance', 'Minutes de cardio cumulées', [60, 300, 1000, 3000], (f) => Math.floor(f.cardioMin), min),
+  D('cardio', 'weight', 'km_porte', 'Kilomètre porté', 'Distance parcourue avec une charge (marche du fermier, traîneau…)', [1000, 10000, 42195], (f) => Math.floor(f.loadedM), (v) => (v >= 42195 ? '42 km · un marathon' : `${v / 1000} km`)),
   D('cardio', 'clock', 'chrono', 'Sous le chrono', 'Minutes de travail faites au minuteur', [10, 60, 300], (f) => Math.floor(f.timerMin), min),
   D('explorateur', 'compass', 'curieux', 'Curieux', 'Exercices différents du catalogue faits au moins une fois', [10, 25, 50, 100, 150], (f) => f.catalogIds),
   D('explorateur', 'compass', 'touche_a_tout', 'Touche-à-tout', 'Un exercice de chaque type : charge libre, machine, poids du corps, cardio', [4], (f) => f.kinds, (v) => `${v} types`),

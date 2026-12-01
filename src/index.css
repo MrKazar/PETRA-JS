@@ -1284,3 +1284,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .defi-steps i.cur { background: var(--khaki); }
 .defi-result { text-align: center; padding: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--khaki); }
 .defi-score { font-family: var(--font-head); font-size: 34px; color: var(--khaki); font-weight: 700; }
+/* Exercices en déplacement (1.4.5) : « Mesurer en » et chrono plein écran */
+.move-seg button { font-size: 11px; letter-spacing: 0.02em; min-height: 40px; padding: 0 4px; }
+.chrono-clock { font-size: min(22vw, 130px); }
+.amrap-list > div.chrono-done { opacity: 0.6; }
+.amrap-list > div.chrono-cur { border-color: var(--khaki); background: var(--khaki-soft); }

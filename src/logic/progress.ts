@@ -90,7 +90,7 @@ export function overloadSuggestion(e: ProgramExercise, sessions: Session[], prog
   if (e.usesLoad === false || e.parts) return undefined
   const from = referenceLoad(e)
   if (!from) return undefined
-  const planned = workSetsOf(e.sets).filter((x) => x.reps != null && x.durationSec == null)
+  const planned = workSetsOf(e.sets).filter((x) => x.reps != null && x.durationSec == null && x.unit !== 'm' && x.unit !== 'km' && x.unit !== 'A/R')
   if (!planned.length) return undefined
   const target = Math.max(...planned.map((x) => x.reps!))
   const key = exerciseKey(e)

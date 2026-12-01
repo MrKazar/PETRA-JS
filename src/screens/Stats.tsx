@@ -10,13 +10,15 @@ import { WEEK, liftHistory, liftOptions, project, sessionsBetween, sessionsOf, s
 import { addDays, dateKey, formatDuration, parseKey, uid } from '../logic/util'
 import { Empty, Header, NumInput, confirmAction, toast } from '../ui/kit'
 import { TimeLine, WeekBars } from '../ui/Charts'
+import { distanceHistory, formatChrono, formatDistance, moveOptions, moveRecords } from '../logic/move'
 
-type View = 'xp' | 'tonnage' | 'e1rm' | 'compare' | 'goals'
+type View = 'xp' | 'tonnage' | 'e1rm' | 'distance' | 'compare' | 'goals'
 
 const VIEWS: { view: View; label: string }[] = [
   { view: 'xp', label: 'Expérience' },
   { view: 'tonnage', label: 'Tonnage' },
   { view: 'e1rm', label: '1RM estimé' },
+  { view: 'distance', label: 'Distance' },
   { view: 'compare', label: 'Comparer' },
   { view: 'goals', label: 'Objectifs' },
 ]
@@ -44,6 +46,7 @@ export function StatsScreen() {
   const [lift, setLift] = useState<string>()
   const options = useMemo(() => liftOptions(data.sessions), [data.sessions])
   const current = lift && options.some((o) => o.key === lift) ? lift : options[0]?.key
+  const moves = useMemo(() => moveOptions(data.sessions), [data.sessions])
   const openLift = (key: string) => {
     setLift(key)
     setView('e1rm')
@@ -54,7 +57,7 @@ export function StatsScreen() {
       <div className="screen-inner">
         <Header title="Graphiques" sub="Ta progression semaine après semaine, et où tu vas" />
         <div className="seg" role="tablist">
-          {VIEWS.filter((v) => v.view !== 'xp' || xpOn).map((v) => (
+          {VIEWS.filter((v) => (v.view !== 'xp' || xpOn) && (v.view !== 'distance' || moves.length > 0)).map((v) => (
             <button key={v.view} role="tab" aria-selected={view === v.view} className={view === v.view ? 'on' : ''} onClick={() => setView(v.view)}>
               {v.label}
             </button>
@@ -68,6 +71,8 @@ export function StatsScreen() {
           <TonnageView sessions={data.sessions} />
         ) : view === 'e1rm' ? (
           <LiftView sessions={data.sessions} options={options} lift={current} onLift={setLift} goals={data.goals ?? []} />
+        ) : view === 'distance' ? (
+          <DistanceView sessions={data.sessions} options={moves} />
         ) : view === 'compare' ? (
           <CompareView sessions={data.sessions} programs={data.programs} onLift={openLift} />
         ) : (
@@ -135,6 +140,58 @@ function TonnageView({ sessions }: { sessions: Session[] }) {
       </div>
       <div className="small faint">
         Tonnage = charge × répétitions de chaque série faite (× 2 pour un exercice fait côté par côté), sans la chauffe ni le cardio. Pour un muscle, un exercice compte entier s’il en est le muscle principal et pour moitié s’il est secondaire. Les exercices au poids du corps sans lest ne comptent pas.
+      </div>
+    </div>
+  )
+}
+
+/* ---------- Distance (exercices en déplacement) ---------- */
+
+function DistanceView({ sessions, options }: { sessions: Session[]; options: { key: string; name: string; sessions: number }[] }) {
+  const nav = useNav()
+  const [picked, setPicked] = useState<string>()
+  const [byLoad, setByLoad] = useState(false)
+  const key = picked && options.some((o) => o.key === picked) ? picked : options[0]?.key
+  const history = useMemo(() => (key ? distanceHistory(sessions, key, byLoad) : []), [sessions, key, byLoad])
+  const dist = useMemo(() => (key ? distanceHistory(sessions, key) : []), [sessions, key])
+  const rec = useMemo(() => moveRecords(sessions).find((r) => r.key === key), [sessions, key])
+  if (!key) return <Empty title="Aucun exercice en déplacement">Choisis « Distance » ou « Allers-retours » dans un programme (marche du fermier, fentes marchées…).</Empty>
+  const fmt = byLoad ? (v: number) => `${num(v / 1000, 1)} t·m` : formatDistance
+  const name = options.find((o) => o.key === key)?.name ?? ''
+  return (
+    <div className="stack">
+      <div className="row wrap st-controls">
+        <select className="input st-select" value={key} onChange={(e) => setPicked(e.target.value)} aria-label="Exercice">
+          {options.map((o) => <option key={o.key} value={o.key}>{o.name} ({o.sessions} séance{o.sessions > 1 ? 's' : ''})</option>)}
+        </select>
+        <div className="seg st-seg">
+          <button className={!byLoad ? 'on' : ''} onClick={() => setByLoad(false)}>Mètres</button>
+          <button className={byLoad ? 'on' : ''} onClick={() => setByLoad(true)}>kg × m</button>
+        </div>
+      </div>
+      <div className="stat-grid">
+        <div className="stat"><div className="v">{rec?.heaviest ? kg(rec.heaviest.weight) : '—'}</div><div className="l">Plus lourd{rec?.heaviest ? ` (sur ${formatDistance(rec.heaviest.dist)})` : ''}</div></div>
+        <div className="stat"><div className="v">{rec ? formatDistance(rec.farthest.dist) : '—'}</div><div className="l">Plus loin d’affilée{rec?.farthest.weight ? ` (à ${kg(rec.farthest.weight)})` : ''}</div></div>
+        <div className="stat"><div className="v">{rec?.fastest ? formatChrono(rec.fastest.sec) : '—'}</div><div className="l">Plus vite{rec?.fastest ? ` (${formatDistance(rec.fastest.dist)})` : ' (séries chronométrées)'}</div></div>
+        <div className="stat"><div className="v">{formatDistance(dist.reduce((n, p) => n + p.v, 0))}</div><div className="l">Au total, en {dist.length} séance{dist.length > 1 ? 's' : ''}</div></div>
+      </div>
+      <div className="card">
+        <div className="section-title" style={{ marginTop: 0 }}>{byLoad ? 'Charge × distance' : 'Distance'} par séance · {name}</div>
+        <TimeLine points={history} format={fmt} />
+      </div>
+      <div className="card stack" style={{ gap: 0 }}>
+        <div className="section-title" style={{ marginTop: 0 }}>Dernières séances</div>
+        <table className="st-table">
+          <thead><tr><th>Date</th><th className="r">Distance</th></tr></thead>
+          <tbody>
+            {[...dist].reverse().slice(0, 12).map((p) => (
+              <tr key={p.sessionId} className="clickable" onClick={() => nav.push({ name: 'session', id: p.sessionId })}>
+                <td>{fullDate(p.t)}</td>
+                <td className="r">{formatDistance(p.v)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   )
