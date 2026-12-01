@@ -23,6 +23,8 @@ import { stepLoad } from '../logic/loads'
 import { Empty, NumInput, Sheet, Toggle, TopBar, confirmAction, toast } from '../ui/kit'
 import { IconCheck, IconChevron, IconFlame, IconMinus, IconPlay, IconPlus, IconSkip, IconTrash, IconX } from '../ui/icons'
 import { useNow } from '../ui/useNow'
+import { ChronoView } from '../ui/Chrono'
+import { formatChrono, formatDistance, isMoveUnit, setDistanceM } from '../logic/move'
 
 export function WorkoutScreen() {
   const data = useData()
@@ -35,6 +37,7 @@ export function WorkoutScreen() {
   const [addingSuperset, setAddingSuperset] = useState(false)
   const [addingAmrap, setAddingAmrap] = useState(false)
   const [replacing, setReplacing] = useState<SessionExercise>()
+  const [chrono, setChrono] = useState<{ exId: string; index: number }>()
   const [undo, setUndo] = useState<{ label: string; prev: ActiveSession }>()
   const undoTimer = useRef<number | undefined>(undefined)
   const cards = useRef(new Map<string, HTMLDivElement>())
@@ -318,7 +321,28 @@ export function WorkoutScreen() {
       />
     )}
 
-    {!amrapRun && (undo || (curEx && curSet)) && (
+    {chrono && (() => {
+      const ex = s.exercises.find((x) => x.id === chrono.exId)
+      const set = ex?.sets[chrono.index]
+      if (!ex || !set || set.done) return null
+      return (
+        <ChronoView
+          ex={ex}
+          set={set}
+          label={setLabels(ex.sets)[chrono.index]}
+          sessions={data.sessions}
+          onCancel={() => setChrono(undefined)}
+          onDone={(reps, sec) => {
+            setChrono(undefined)
+            apply((a) => patchSet(a, ex.id, chrono.index, { reps, chronoSec: sec }))
+            onCheck({ ...ex, sets: ex.sets.map((x, i) => (i === chrono.index ? { ...x, reps, chronoSec: sec } : x)) }, chrono.index)
+            toast(`${formatDistance(setDistanceM({ reps, unit: set.unit }, ex.move) ?? 0)} en ${formatChrono(sec)}`)
+          }}
+        />
+      )
+    })()}
+
+    {!amrapRun && !chrono && (undo || (curEx && curSet)) && (
       <div className="dock">
         {undo && (
           <div className="undo">
@@ -332,7 +356,11 @@ export function WorkoutScreen() {
               {curSet.durationSec != null ? (
                 <Stepper label="durée" value={curSet.durationSec} unit="s" step={curSet.durationSec >= 180 ? 60 : 5} onChange={(v) => step({ durationSec: v })} />
               ) : (
-                <Stepper label={curSet.unit ?? (curEx.parCote ? 'rép. / côté' : 'rép.')} value={curSet.reps} step={1} onChange={(v) => step({ reps: v })} />
+                isMoveUnit(curSet.unit) ? (
+                  curSet.unit === 'A/R'
+                    ? <Stepper label={`A/R = ${formatDistance(setDistanceM(curSet, curEx.move) ?? 0)}`} value={curSet.reps} step={1} onChange={(v) => step({ reps: v })} />
+                    : <Stepper label="mètres" value={curSet.reps} unit="m" step={5} next={(v, dir) => Math.max(0, v + dir * (v + (dir < 0 ? -1 : 0) >= 100 ? 10 : 5))} onChange={(v) => step({ reps: v })} />
+                ) : <Stepper label={curSet.unit ?? (curEx.parCote ? 'rép. / côté' : 'rép.')} value={curSet.reps} step={1} onChange={(v) => step({ reps: v })} />
               )}
               {curEx.usesLoad !== false && !isCardio(curEx) && <Stepper label="kg" value={curSet.weight} step={2.5} next={(v, dir) => stepLoad(curEx, v, dir)} onChange={(v) => step({ weight: v })} />}
             </div>}
@@ -349,6 +377,11 @@ export function WorkoutScreen() {
             {circuitWork.length >= 1 && nextNames.length > 0 && (
               <button className="btn sm ghost block" onClick={() => { tap(); apply((a) => startTimer(a, Date.now(), true)) }}>
                 <span className="ellipsis">Minuteur en circuit avec {nextNames.join(', ')} ({chained.length} tours)</span>
+              </button>
+            )}
+            {curEx.move?.chrono && !curEx.parts && (
+              <button className="btn block big" onClick={() => { tap(); setChrono({ exId: curEx.id, index: up.index }) }}>
+                <IconPlay /> <span className="ellipsis">Lancer le chrono · {setLabels(curEx.sets)[up.index]}</span>
               </button>
             )}
             {curEx.amrap ? (
@@ -404,8 +437,12 @@ function TimerSetupSheet({ session, onClose, onStart }: { session: ActiveSession
 }
 
 /** Série de la dernière fois en court : « 6 × 77,5 kg », « 45 s », « 12 ». */
-function shortSet(x: { reps?: number; weight?: number; durationSec?: number }): string {
+function shortSet(x: { reps?: number; weight?: number; durationSec?: number; unit?: string; chronoSec?: number }): string {
   if (x.durationSec != null) return formatDuration(x.durationSec)
+  if (isMoveUnit(x.unit)) {
+    const what = `${x.reps ?? '—'} ${x.unit}${x.chronoSec ? ` en ${formatChrono(x.chronoSec)}` : ''}`
+    return x.weight ? `${what} · ${String(x.weight).replace('.', ',')} kg` : what
+  }
   const reps = x.reps != null ? String(x.reps) : '—'
   return x.weight ? `${reps} × ${String(x.weight).replace('.', ',')} kg` : reps
 }
@@ -535,7 +572,8 @@ function ExerciseCard({
           </h3>
           <div className="small muted">
             {groupLabel(ex.group)}
-            {ex.parCote ? ' · par côté' : ''}
+            {ex.parCote && !ex.move ? ' · par côté' : ''}
+            {ex.move?.mode === 'ar' ? ` · A/R de ${ex.move.legM ?? 20} m` : ex.move ? ' · en mètres' : ''}
             {ex.usesLoad === false ? ' · poids du corps' : ex.workLoad ? ` · travail ${ex.workLoad} kg` : ''}
           </div>
         </div>
@@ -554,6 +592,8 @@ function ExerciseCard({
               <div className="hint ellipsis">
                 {set.pct != null && ex.usesLoad !== false ? `${set.pct} % · ` : ''}
                 {set.toFailure ? 'jusqu’à l’échec · ' : ''}
+                {set.unit === 'A/R' ? `= ${formatDistance(setDistanceM(set, ex.move) ?? 0)} · ` : ''}
+                {set.chronoSec ? `en ${formatChrono(set.chronoSec)} · ` : ''}
                 {rest ? `repos ${formatDuration(rest)}` : ''}
               </div>
               {(() => {

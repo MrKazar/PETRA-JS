@@ -1,4 +1,4 @@
-import type { AppData, PlannedSet, Program, ProgramExercise, SupersetPart } from '../data/types'
+import type { AppData, MoveMeasure, PlannedSet, Program, ProgramExercise, SupersetPart } from '../data/types'
 import type { Finisher, FinisherItem } from '../data/finishers'
 import { finishersOf } from '../data/finishers'
 import { CATALOG } from '../data/catalog'
@@ -14,7 +14,7 @@ export const SHARE_PREFIX = 'PETRA1:'
 export const MAX_QR_CHARS = 2300
 
 type PlainSet = Partial<PlannedSet>
-type PlainExercise = { c?: string; n?: string; g?: string; pc?: 1; pdc?: 1; l?: number; r: number; s: PlainSet[]; no?: string; p?: SupersetPart[]; /** AMRAP : durée en secondes. */ am?: number }
+type PlainExercise = { c?: string; n?: string; g?: string; pc?: 1; pdc?: 1; l?: number; r: number; s: PlainSet[]; no?: string; p?: SupersetPart[]; /** AMRAP : durée en secondes. */ am?: number; /** En déplacement : mesure (1.4.5). */ mv?: MoveMeasure }
 type PlainProgram = { n: string; no?: string; e: PlainExercise[] }
 type PlainFinisher = { t: Finisher['type']; n: string; i: FinisherItem[] }
 /** Planning : 7 cases (lundi → dimanche), numéro de séance dans `p` ou -1 pour repos. */
@@ -49,6 +49,7 @@ function plainExercise(e: ProgramExercise): PlainExercise {
   if (e.note) out.no = e.note
   if (e.parts) out.p = e.parts.map(({ weight: _w, ...p }) => p)
   if (e.amrap) out.am = e.amrap.capSec
+  if (e.move) out.mv = e.move
   return out
 }
 
@@ -69,6 +70,7 @@ function toExercise(x: PlainExercise): ProgramExercise {
     ...(x.no ? { note: x.no } : {}),
     ...(x.p ? { parts: x.p } : {}),
     ...(x.am ? { amrap: { capSec: x.am } } : {}),
+    ...(x.mv ? { move: x.mv } : {}),
   }
 }
 

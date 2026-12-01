@@ -2,6 +2,7 @@ import { anatomyOf, type FineId } from '../data/anatomy'
 import type { Goal, Program, Session } from '../data/types'
 import { doneWork, weekStart, type BodyWork } from './body'
 import { exerciseKey } from './progress'
+import { isMoveUnit } from './move'
 
 /**
  * Statistiques de PCTRA (1.2.0) : tonnage par semaine, 1RM estimé, comparaison de périodes ou de
@@ -42,7 +43,8 @@ export function liftsOf(s: Session): Lift[] {
           out.push({ key: exerciseKey(p), name: p.name, catalogId: p.catalogId, group: p.group, reps, weight, tonnage: reps * weight * (p.parCote ? 2 : 1), at, sessionId: s.id })
         })
       } else {
-        const reps = set.reps ?? 0
+        // En déplacement (m, A/R) : la série compte, mais ni dans le tonnage ni dans le 1RM.
+        const reps = isMoveUnit(set.unit) ? 0 : set.reps ?? 0
         const weight = set.weight ?? 0
         out.push({ key: exerciseKey(e), name: e.name, catalogId: e.catalogId, group: e.group, reps, weight, tonnage: reps * weight * (e.parCote ? 2 : 1), at, sessionId: s.id })
       }

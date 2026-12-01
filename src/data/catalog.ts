@@ -26,6 +26,8 @@ export interface CatalogExercise {
   cardio?: CatalogCardio
   /** Poids du corps : séries simples comme les finishers. */
   pdc?: PdcPlan
+  /** Exercice en déplacement mesuré par défaut en allers-retours ou en mètres (1.4.5). */
+  deplacement?: { mode: 'distance' | 'ar'; long_m?: number; chrono?: boolean }
 }
 
 export type CardioPlan =
@@ -194,6 +196,12 @@ export function exerciseFromCatalog(ex: CatalogExercise, workLoad?: number, mode
     sets: mode === 'libre' && isLoadedLift(ex) ? freeSets(ex, workLoad) : buildCycle(ex),
     note: ex.cardio ? `${ex.cardio.consigne} Intensité ${ex.cardio.intensite}.` : undefined,
   }
+  if (ex.deplacement) {
+    // Séries du catalogue (nombre, repos), comptées en allers-retours ou en mètres.
+    const unit = ex.deplacement.mode === 'ar' ? 'A/R' : 'm'
+    base.sets = base.sets.map((s) => ({ ...s, durationSec: undefined, toFailure: undefined, unit, reps: s.reps ?? (unit === 'm' ? 40 : 2) }))
+    base.move = { mode: ex.deplacement.mode, legM: ex.deplacement.mode === 'ar' ? ex.deplacement.long_m ?? 20 : undefined, chrono: ex.deplacement.chrono || undefined }
+  }
   if (mode === 'libre' && isLoadedLift(ex)) return base
   return ex.charge ? withWorkLoad(base, workLoad) : base
 }
@@ -217,7 +225,7 @@ export function setLabels(sets: Pick<PlannedSet, 'phase' | 'durationSec'>[]): st
 /** Programmes d'avant la 1.3.1 : un exercice au poids du corps en chauffe / travail / hypertrophie passe en séries simples. */
 function migratePdc(e: ProgramExercise): ProgramExercise {
   const plan = findCatalog(e.catalogId)?.pdc
-  if (!plan || isPdc(e) || e.usesLoad !== false) return e
+  if (!plan || e.move || isPdc(e) || e.usesLoad !== false) return e
   return { ...e, sets: pdcSets(plan), restSec: plan.repos_sec }
 }
 

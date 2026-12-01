@@ -1263,3 +1263,9 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .add-row { gap: 8px; }
 .add-row > .btn.grow { padding: 6px 4px; gap: 4px; letter-spacing: 0.04em; flex: 1 1 0; min-width: 0; }
 .add-row > .btn svg { flex: none; width: 16px; height: 16px; }
+
+/* Exercices en déplacement (1.4.5) : « Mesurer en » et chrono plein écran */
+.move-seg button { font-size: 11px; letter-spacing: 0.02em; min-height: 40px; padding: 0 4px; }
+.chrono-clock { font-size: min(22vw, 130px); }
+.amrap-list > div.chrono-done { opacity: 0.6; }
+.amrap-list > div.chrono-cur { border-color: var(--khaki); background: var(--khaki-soft); }
