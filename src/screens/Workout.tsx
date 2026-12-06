@@ -196,6 +196,18 @@ export function WorkoutScreen() {
             onStart={() => startAmrapNow(ex.id)}
             onRemove={focus ? undefined : () => removeWithUndo(`${ex.name} retiré`, (a) => ({ ...a, exercises: a.exercises.filter((e) => e.id !== ex.id) }))}
           />
+        ) : focus ? (
+          <FocusCard
+            key={ex.id}
+            anim={data.settings.anim3d !== false}
+            cardRef={(el) => (el ? cards.current.set(ex.id, el) : cards.current.delete(ex.id))}
+            ex={ex}
+            last={lastTime(data.sessions, ex, s.startedAt)}
+            current={up?.exercise.id === ex.id}
+            onReplace={() => setReplacing(ex)}
+            onCheck={(i) => onCheck(ex, i)}
+            onPatch={(i, patch) => apply((a) => patchSet(a, ex.id, i, patch))}
+          />
         ) : (
           <ExerciseCard
             key={ex.id}
@@ -362,7 +374,7 @@ export function WorkoutScreen() {
       )
     })()}
 
-    {!amrapRun && !chrono && (undo || (curEx && curSet)) && (
+    {!amrapRun && !chrono && (undo || (curEx && curSet && (!focus || curEx.amrap || curEx.move?.chrono || circuitWork.length > 0))) && (
       <div className="dock">
         {undo && (
           <div className="undo">
@@ -372,8 +384,8 @@ export function WorkoutScreen() {
         )}
         {curEx && curSet && up && (
           <>
-            {!curEx.parts && (!focus || curSet.toFailure || (curEx.usesLoad !== false && !isCardio(curEx))) && <div className="dock-steppers">
-              {focus && !curSet.toFailure ? null : curSet.durationSec != null ? (
+            {!curEx.parts && !focus && <div className="dock-steppers">
+              {curSet.durationSec != null ? (
                 <Stepper label="durée" value={curSet.durationSec} unit="s" step={curSet.durationSec >= 180 ? 60 : 5} onChange={(v) => step({ durationSec: v })} />
               ) : (
                 isMoveUnit(curSet.unit) ? (
@@ -408,7 +420,7 @@ export function WorkoutScreen() {
               <button className="btn primary block big" onClick={() => startAmrapNow(curEx.id)}>
                 <IconPlay /> <span className="ellipsis">Lancer l’AMRAP · {formatDuration(curEx.amrap.capSec)}</span>
               </button>
-            ) : (
+            ) : focus ? null : (
             <button className="btn primary block big" onClick={() => onCheck(curEx, up.index)}>
               <IconCheck /> <span className="ellipsis">Valider · {curEx.parts ? `superset · tour ${up.index + 1}/${curEx.sets.length}` : setLabels(curEx.sets)[up.index]}</span>
             </button>
@@ -683,6 +695,114 @@ function ExerciseCard({
           </button>
         )}
       </div>
+    </div>
+  )
+}
+
+/**
+ * Mode focus : une carte réduite par exercice. La série à faire (répétitions figées, charge réglable),
+ * les séries faites en une ligne, et un seul bouton pour valider.
+ */
+function FocusCard({ anim, cardRef, ex, last, current, onReplace, onCheck, onPatch }: {
+  anim: boolean
+  cardRef: (el: HTMLDivElement | null) => void
+  ex: SessionExercise
+  last?: SessionExercise
+  current: boolean
+  onReplace: () => void
+  onCheck: (i: number) => void
+  onPatch: (i: number, p: { reps?: number; weight?: number; parts?: PartSet[] }) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const labels = setLabels(ex.sets)
+  const i = ex.sets.findIndex((x) => !x.done)
+  const doneIdx = ex.sets.map((x, k) => (x.done ? k : -1)).filter((k) => k >= 0)
+  const lastDone = doneIdx[doneIdx.length - 1]
+  const allDone = i < 0 && ex.sets.length > 0
+  const total = ex.sets.length
+  const unitOf = (u?: string, parCote?: boolean) => u ?? (parCote ? '/côté' : 'rép.')
+  if (allDone && !open) {
+    return (
+      <div ref={cardRef} className="card tight clickable row" style={{ opacity: 0.75 }} onClick={() => setOpen(true)}>
+        <IconCheck style={{ width: 18, color: 'var(--success)', flex: 'none' }} />
+        <span className="grow ellipsis" style={{ fontWeight: 600 }}>{ex.name}</span>
+        <span className="small muted">{total} {ex.parts ? 'tour' : 'série'}{total > 1 ? 's' : ''}</span>
+        <IconChevron style={{ width: 18, color: 'var(--faint)' }} />
+      </div>
+    )
+  }
+  const set = i >= 0 ? ex.sets[i] : undefined
+  const prev = set && last ? matchingSet(last.sets, ex.sets, i) : undefined
+  const loads = ex.usesLoad !== false && !isCardio(ex)
+  return (
+    <div ref={cardRef} className={`card focus-card${current ? ' accent' : ''}`} style={{ scrollMarginTop: 120 }}>
+      <div className="row" style={{ gap: 10 }}>
+        {anim && !current && <Ex3D id={ex.catalogId} size="mini" />}
+        <div className="grow" style={{ minWidth: 0 }}>
+          <h3 style={{ margin: 0 }}>{ex.parts && <span className="ss-tag">Superset</span>}{ex.name}</h3>
+          <div className="small muted">{ex.parts ? `${ex.parts.length} exercices enchaînés` : groupLabel(ex.group)}</div>
+        </div>
+        <span className="focus-count">{doneIdx.length}/{total}</span>
+      </div>
+      {anim && current && !ex.parts && <Ex3D id={ex.catalogId} size="live" views />}
+      <div className="focus-dots" aria-hidden>
+        {ex.sets.map((x, k) => <span key={k} className={x.done ? 'on' : k === i ? 'cur' : ''} />)}
+      </div>
+      {set && (
+        <div className="focus-next">
+          <div className="row between" style={{ gap: 8 }}>
+            <div style={{ minWidth: 0 }}>
+              <div className="eyebrow">{ex.parts ? `Tour ${i + 1}/${total}` : labels[i]}</div>
+              {!ex.parts && (
+                <div className="focus-target">
+                  {set.durationSec != null ? (
+                    <b>{formatDuration(set.durationSec)}</b>
+                  ) : set.toFailure ? (
+                    <span className="row" style={{ gap: 4 }}>
+                      <NumInput value={set.reps} width={52} label={`Répétitions, ${labels[i]}`} placeholder="max" onChange={(v) => onPatch(i, { reps: v })} />
+                      <span className="unit">{unitOf(set.unit, ex.parCote)} · échec</span>
+                    </span>
+                  ) : (
+                    <><b>{set.reps ?? '—'}</b> <span className="unit">{unitOf(set.unit, ex.parCote)}</span></>
+                  )}
+                </div>
+              )}
+              {prev && <div className="hint" style={{ color: 'var(--khaki)' }}>Avant : {shortSet(prev)}</div>}
+            </div>
+            {!ex.parts && loads && set.durationSec == null && (
+              <span className="row" style={{ gap: 4 }}>
+                <NumInput value={set.weight} width={72} label={`Charge en kilos, ${labels[i]}`} placeholder="—" onChange={(v) => onPatch(i, { weight: v })} />
+                <span className="unit">kg</span>
+              </span>
+            )}
+          </div>
+          {ex.parts && (ex.parts ?? []).map((p, k) => {
+            const v = set.parts?.[k] ?? {}
+            return (
+              <div key={k} className="ss-line">
+                <span className="ss-dot" />
+                <span className="grow ellipsis small">{p.name}</span>
+                <span className="fixed-val"><b>{v.durationSec ?? v.reps ?? '—'}</b> <span className="unit">{v.durationSec != null ? 's' : p.parCote ? '/côté' : 'rép.'}</span></span>
+                {p.usesLoad !== false && v.durationSec == null && (
+                  <><NumInput value={v.weight} width={56} label={`Charge en kilos, ${p.name ?? ''}`} placeholder="—" onChange={(n) => onPatch(i, { parts: (set.parts ?? []).map((x, j) => (j === k ? { ...x, weight: n } : x)) })} /><span className="unit">kg</span></>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {set && (
+        <button className={`btn block big${current ? ' primary' : ''}`} style={{ marginTop: 10 }} onClick={() => onCheck(i)}>
+          <IconCheck /> <span className="ellipsis">Valider · {ex.parts ? `tour ${i + 1}/${total}` : `${labels[i]} (${i + 1}/${total})`}</span>
+        </button>
+      )}
+      {(lastDone != null || !doneIdx.length) && (
+        <div className="row" style={{ marginTop: 6 }}>
+          {lastDone != null && <button className="btn sm ghost" onClick={() => onCheck(lastDone)}>Annuler la dernière</button>}
+          <span className="grow" />
+          {!doneIdx.length && <button className="btn sm ghost" onClick={onReplace} aria-label="Remplacer cet exercice">Remplacer</button>}
+        </div>
+      )}
     </div>
   )
 }

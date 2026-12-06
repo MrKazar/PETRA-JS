@@ -1301,3 +1301,12 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .mode-ico svg { width: 24px; height: 24px; }
 .fixed-val { justify-content: flex-end; font-variant-numeric: tabular-nums; }
 .fixed-val b { font-size: 15px; }
+.focus-count { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--muted); font-size: 14px; }
+.focus-dots { display: flex; gap: 6px; margin: 10px 0 8px; }
+.focus-dots span { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+.focus-dots span.on { background: var(--success); }
+.focus-dots span.cur { background: var(--olive-light); }
+.focus-next { padding-top: 4px; }
+.focus-target { font-size: 22px; font-variant-numeric: tabular-nums; }
+.focus-target .unit { font-size: 13px; color: var(--faint); }
+.focus-card .ss-line { margin-top: 6px; }
