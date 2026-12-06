@@ -186,21 +186,23 @@ export async function cancelIntervals() {
 
 let audio: AudioContext | undefined
 /** Bip court (décompte) ou long (changement d'étape), comme une appli HIIT. */
-export function beep(long = false) {
+export function beep(long = false, times = 1) {
   try {
     audio ??= new AudioContext()
     if (audio.state === 'suspended') void audio.resume()
-    const o = audio.createOscillator()
-    const g = audio.createGain()
-    o.frequency.value = long ? 1320 : 880
-    const t = audio.currentTime
     const d = long ? 0.45 : 0.15
-    g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(0.5, t + 0.01)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d)
-    o.connect(g).connect(audio.destination)
-    o.start(t)
-    o.stop(t + d + 0.02)
+    for (let k = 0; k < times; k++) {
+      const o = audio.createOscillator()
+      const g = audio.createGain()
+      o.frequency.value = long ? 1320 : 880
+      const t = audio.currentTime + k * (d + 0.15)
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(0.5, t + 0.01)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d)
+      o.connect(g).connect(audio.destination)
+      o.start(t)
+      o.stop(t + d + 0.02)
+    }
   } catch {
     /* pas de son */
   }
