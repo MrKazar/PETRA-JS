@@ -4,11 +4,11 @@ import { ScreenLoader } from '../ui/Splash'
 import { useEffect, useRef, useState } from 'react'
 import { getData, useData } from '../data/store'
 import { useNav } from '../nav'
-import type { ActiveSession, FinisherType, PartSet, SessionExercise } from '../data/types'
+import type { ActiveSession, FinisherType, PartSet, SessionExercise, SessionMode } from '../data/types'
 import { groupLabel, isCardio, setLabels } from '../data/catalog'
 import { FINISHER_TYPES, drawFinisher, finisherAnimId, finishersOf, formatItem, type Finisher } from '../data/finishers'
 import { abandonSession, finishSession, setActive } from '../logic/actions'
-import { PREP_SEC, addSet, buildIntervals, completeSet, extendRest, lastTime, matchingSet, moveLater, nextPending, replaceExercise, shortenRest, patchSet, pauseTimer, removeSet, repCircuit, resumeTimer, skipStep, startRest, startTimer, statsOf, syncTimer, toSessionExercise, toTimed } from '../logic/session'
+import { PREP_SEC, addSet, isFocus, buildIntervals, completeSet, extendRest, lastTime, matchingSet, moveLater, nextPending, replaceExercise, shortenRest, patchSet, pauseTimer, removeSet, repCircuit, resumeTimer, skipStep, startRest, startTimer, statsOf, syncTimer, toSessionExercise, toTimed } from '../logic/session'
 import { buzzRestOver, tap } from '../logic/native'
 import { formatClock, formatDuration } from '../logic/util'
 import { IntervalTimerView } from '../ui/IntervalTimer'
@@ -21,7 +21,7 @@ import { ExercisePicker } from '../ui/ExercisePicker'
 import { ReplaceSheet } from '../ui/ReplaceSheet'
 import { stepLoad } from '../logic/loads'
 import { Empty, NumInput, Sheet, Toggle, TopBar, confirmAction, toast } from '../ui/kit'
-import { IconCheck, IconChevron, IconFlame, IconMinus, IconPlay, IconPlus, IconSkip, IconTrash, IconX } from '../ui/icons'
+import { IconCheck, IconChevron, IconFlame, IconTarget, IconUnlock, IconMinus, IconPlay, IconPlus, IconSkip, IconTrash, IconX } from '../ui/icons'
 import { useNow } from '../ui/useNow'
 import { ChronoView } from '../ui/Chrono'
 import { formatChrono, formatDistance, isMoveUnit, setDistanceM } from '../logic/move'
@@ -38,6 +38,7 @@ export function WorkoutScreen() {
   const [addingAmrap, setAddingAmrap] = useState(false)
   const [replacing, setReplacing] = useState<SessionExercise>()
   const [chrono, setChrono] = useState<{ exId: string; index: number }>()
+  const [modeOpen, setModeOpen] = useState(false)
   const [undo, setUndo] = useState<{ label: string; prev: ActiveSession }>()
   const undoTimer = useRef<number | undefined>(undefined)
   const cards = useRef(new Map<string, HTMLDivElement>())
@@ -142,6 +143,16 @@ export function WorkoutScreen() {
     if (id) apply((a) => stopAmrap(a, id))
   }
 
+  const focus = isFocus(s)
+  // Choix du mode au départ (mode absent), ou changement en cours de route.
+  const askMode = !s.mode || modeOpen
+  const chooseMode = (m: SessionMode) => {
+    tap()
+    setModeOpen(false)
+    if (m !== s.mode) apply((a) => ({ ...a, mode: m }))
+    if (s.mode && m !== s.mode) toast(m === 'focus' ? 'Mode focus : seules les charges se règlent' : 'Mode libre : tout est modifiable')
+  }
+
   const curEx = up?.exercise
   const curSet = up ? up.exercise.sets[up.index] : undefined
   const step = (patch: { reps?: number; weight?: number; durationSec?: number }) => up && apply((a) => patchSet(a, up.exercise.id, up.index, patch))
@@ -160,8 +171,13 @@ export function WorkoutScreen() {
         {s.rest && <RestPanel anim={data.settings.anim3d !== false} next={up ? { id: up.exercise.catalogId, name: up.exercise.name, set: setLabels(up.exercise.sets)[up.index] } : undefined} rest={s.rest} now={now} onAdd={() => apply((a) => extendRest(a, 15))} onLess={() => apply((a) => shortenRest(a, 15))} onSkip={() => apply((a) => ({ ...a, rest: undefined }))} />}
 
         <div className="row small muted between">
-          <span>
+          <span className="row" style={{ gap: 8 }}>
             {st.setsDone}/{st.setsTotal} séries
+            {s.mode && s.exercises.length > 0 && (
+              <button className={`mode-chip${focus ? ' on' : ''}`} onClick={() => setModeOpen(true)} aria-label={`Mode ${focus ? 'focus' : 'libre'}, changer`}>
+                {focus && <IconTarget style={{ width: 12 }} />}{focus ? 'Focus' : 'Libre'}
+              </button>
+            )}
           </span>
           {up && !s.rest && <span className="ellipsis" style={{ maxWidth: '65%' }}>À faire : {up.exercise.name}</span>}
         </div>
@@ -178,12 +194,13 @@ export function WorkoutScreen() {
             current={up?.exercise.id === ex.id}
             cardRef={(el) => (el ? cards.current.set(ex.id, el) : cards.current.delete(ex.id))}
             onStart={() => startAmrapNow(ex.id)}
-            onRemove={() => removeWithUndo(`${ex.name} retiré`, (a) => ({ ...a, exercises: a.exercises.filter((e) => e.id !== ex.id) }))}
+            onRemove={focus ? undefined : () => removeWithUndo(`${ex.name} retiré`, (a) => ({ ...a, exercises: a.exercises.filter((e) => e.id !== ex.id) }))}
           />
         ) : (
           <ExerciseCard
             key={ex.id}
             anim={data.settings.anim3d !== false}
+            focus={focus}
             cardRef={(el) => (el ? cards.current.set(ex.id, el) : cards.current.delete(ex.id))}
             ex={ex}
             last={lastTime(data.sessions, ex, s.startedAt)}
@@ -200,7 +217,7 @@ export function WorkoutScreen() {
 
         {!s.exercises.length && <Empty>Séance libre : ajoute les exercices au fur et à mesure.</Empty>}
 
-        <div className="row add-row">
+        {!focus && <div className="row add-row">
           <button className="btn grow" onClick={() => setPicking(true)}>
             <IconPlus /> Exercice
           </button>
@@ -210,7 +227,7 @@ export function WorkoutScreen() {
           <button className="btn grow" onClick={() => setAddingAmrap(true)}>
             <IconPlus /> AMRAP
           </button>
-        </div>
+        </div>}
 
         <label className="field">
           <span>Notes de séance</span>
@@ -227,6 +244,7 @@ export function WorkoutScreen() {
         <ReplaceSheet
           ex={replacing}
           mode={data.settings.exerciseMode ?? 'guidee'}
+          similarOnly={focus}
           defaultRest={data.settings.defaultRestSec}
           onClose={() => setReplacing(undefined)}
           onPick={(next) => {
@@ -281,6 +299,8 @@ export function WorkoutScreen() {
           }}
         />
       )}
+
+      {askMode && s.exercises.length > 0 && <ModeSheet current={s.mode} onPick={chooseMode} onClose={() => (s.mode ? setModeOpen(false) : chooseMode('libre'))} />}
 
       {finishing && <FinisherSheet anim={data.settings.anim3d !== false} finishers={finishersOf(data)} lastByType={data.lastFinisher} onClose={() => setFinishing(false)} onDone={complete} />}
     </div>
@@ -352,8 +372,8 @@ export function WorkoutScreen() {
         )}
         {curEx && curSet && up && (
           <>
-            {!curEx.parts && <div className="dock-steppers">
-              {curSet.durationSec != null ? (
+            {!curEx.parts && (!focus || curSet.toFailure || (curEx.usesLoad !== false && !isCardio(curEx))) && <div className="dock-steppers">
+              {focus && !curSet.toFailure ? null : curSet.durationSec != null ? (
                 <Stepper label="durée" value={curSet.durationSec} unit="s" step={curSet.durationSec >= 180 ? 60 : 5} onChange={(v) => step({ durationSec: v })} />
               ) : (
                 isMoveUnit(curSet.unit) ? (
@@ -364,7 +384,7 @@ export function WorkoutScreen() {
               )}
               {curEx.usesLoad !== false && !isCardio(curEx) && <Stepper label="kg" value={curSet.weight} step={2.5} next={(v, dir) => stepLoad(curEx, v, dir)} onChange={(v) => step({ weight: v })} />}
             </div>}
-            {circuitWork.length < 2 && repCircuit(s, false).length > 0 && (
+            {!focus && circuitWork.length < 2 && repCircuit(s, false).length > 0 && (
               <button className="btn block big" onClick={() => setSetupTimer(true)}>
                 <IconPlay /> <span className="ellipsis">Faire au minuteur</span>
               </button>
@@ -517,6 +537,7 @@ function RestPanel({ anim, next, rest, now, onAdd, onLess, onSkip }: { anim: boo
 
 function ExerciseCard({
   anim,
+  focus,
   cardRef,
   ex,
   last,
@@ -530,6 +551,8 @@ function ExerciseCard({
   onRemove,
 }: {
   anim: boolean
+  /** Mode focus : séries figées, seules les charges se règlent. */
+  focus: boolean
   cardRef: (el: HTMLDivElement | null) => void
   ex: SessionExercise
   /** Le même exercice la dernière fois. */
@@ -544,12 +567,13 @@ function ExerciseCard({
   onRemove: () => void
 }) {
   const allDone = ex.sets.length > 0 && ex.sets.every((x) => x.done)
-  const [editing, setEditing] = useState(false)
+  const [editState, setEditing] = useState(false)
+  const editing = editState && !focus
   const [open, setOpen] = useState(false)
   const labels = setLabels(ex.sets)
   const started = ex.sets.some((x) => x.done)
   if (ex.parts && !(allDone && !open && !editing)) {
-    return <SupersetCard cardRef={cardRef} ex={ex} current={current} editing={editing} setEditing={setEditing} onCheck={onCheck} onPatch={onPatch} onAddSet={onAddSet} onRemoveSet={onRemoveSet} onRemove={onRemove} allDone={allDone} />
+    return <SupersetCard focus={focus} cardRef={cardRef} ex={ex} current={current} editing={editing} setEditing={setEditing} onCheck={onCheck} onPatch={onPatch} onAddSet={onAddSet} onRemoveSet={onRemoveSet} onRemove={onRemove} allDone={allDone} />
   }
   // Exercice terminé : replié sur une ligne, un appui le rouvre.
   if (allDone && !open && !editing) {
@@ -577,7 +601,7 @@ function ExerciseCard({
             {ex.usesLoad === false ? ' · poids du corps' : ex.workLoad ? ` · travail ${ex.workLoad} kg` : ''}
           </div>
         </div>
-        <button className={`btn sm${editing ? ' primary' : ' ghost'}`} onClick={() => setEditing(!editing)}>{editing ? 'OK' : 'Modifier'}</button>
+        {!focus && <button className={`btn sm${editing ? ' primary' : ' ghost'}`} onClick={() => setEditing(!editing)}>{editing ? 'OK' : 'Modifier'}</button>}
       </div>
       {anim && current >= 0 && <Ex3D id={ex.catalogId} size="live" views />}
       {ex.note && <div className="small faint" style={{ marginBottom: 6 }}>{ex.note}</div>}
@@ -601,7 +625,12 @@ function ExerciseCard({
                 return prev ? <div className="hint" style={{ whiteSpace: 'normal', color: 'var(--khaki)' }}>Avant : {shortSet(prev)}</div> : null
               })()}
             </div>
-            {timed ? (
+            {focus && !set.toFailure ? (
+              <span className="row fixed-val" style={{ gap: 2 }}>
+                <b>{timed ? (inSeconds ? set.durationSec : set.durationSec! / 60) : (set.reps ?? '—')}</b>
+                <span className="unit">{timed ? (inSeconds ? 's' : 'min') : set.unit ?? (ex.parCote ? '/côté' : 'rép.')}</span>
+              </span>
+            ) : timed ? (
               <span className="row" style={{ gap: 2 }}>
                 <NumInput
                   value={inSeconds ? set.durationSec : set.durationSec! / 60}
@@ -638,13 +667,13 @@ function ExerciseCard({
         )
       })}
       <div className="row" style={{ marginTop: 6 }}>
-        <button className="btn sm ghost" onClick={onAddSet}>
+        {!focus && <button className="btn sm ghost" onClick={onAddSet}>
           <IconPlus style={{ width: 16 }} /> Série
-        </button>
+        </button>}
         <span className="grow" />
         {!started && !editing && (
           <>
-            <button className="btn sm ghost" onClick={onLater} aria-label="Faire cet exercice plus tard">Plus tard</button>
+            {!focus && <button className="btn sm ghost" onClick={onLater} aria-label="Faire cet exercice plus tard">Plus tard</button>}
             <button className="btn sm ghost" onClick={onReplace} aria-label="Remplacer cet exercice">Remplacer</button>
           </>
         )}
@@ -660,6 +689,7 @@ function ExerciseCard({
 
 /** Superset : un tour = A, B, C enchaînés, un seul bouton pour valider le tour. */
 function SupersetCard({
+  focus,
   cardRef,
   ex,
   current,
@@ -672,6 +702,7 @@ function SupersetCard({
   onRemove,
   allDone,
 }: {
+  focus: boolean
   cardRef: (el: HTMLDivElement | null) => void
   ex: SessionExercise
   current: number
@@ -693,7 +724,7 @@ function SupersetCard({
           <h3><span className="ss-tag">Superset</span>{ex.name} {allDone && <IconCheck style={{ width: 16, color: 'var(--success)', verticalAlign: -2 }} />}</h3>
           <div className="small muted">{parts.length} exercices enchaînés sans pause</div>
         </div>
-        <button className={`btn sm${editing ? ' primary' : ' ghost'}`} onClick={() => setEditing(!editing)}>{editing ? 'OK' : 'Modifier'}</button>
+        {!focus && <button className={`btn sm${editing ? ' primary' : ' ghost'}`} onClick={() => setEditing(!editing)}>{editing ? 'OK' : 'Modifier'}</button>}
       </div>
       {ex.sets.map((set, i) => (
         <div key={i} className={`ss-round${set.done ? ' done' : ''}${i === current ? ' current' : ''}`}>
@@ -708,7 +739,9 @@ function SupersetCard({
                 <div key={k} className="ss-line">
                   <span className="ss-dot" />
                   <span className="grow ellipsis small">{p.name}</span>
-                  {v.durationSec != null ? (
+                  {focus ? (
+                    <span className="fixed-val"><b>{v.durationSec ?? v.reps ?? '—'}</b> <span className="unit">{v.durationSec != null ? 's' : p.parCote ? '/côté' : 'rép.'}</span></span>
+                  ) : v.durationSec != null ? (
                     <><NumInput value={v.durationSec} width={48} label={`Durée en secondes, ${p.name ?? ''}`} onChange={(n) => setPart(i, k, { durationSec: n ?? 0 })} /><span className="unit">s</span></>
                   ) : (
                     <><NumInput value={v.reps} width={44} label={`Répétitions, ${p.name ?? ''}`} onChange={(n) => setPart(i, k, { reps: n })} /><span className="unit">{p.parCote ? '/côté' : 'rép.'}</span></>
@@ -728,11 +761,34 @@ function SupersetCard({
         </div>
       ))}
       <div className="row" style={{ marginTop: 6 }}>
-        <button className="btn sm ghost" onClick={onAddSet}><IconPlus style={{ width: 16 }} /> Tour</button>
+        {!focus && <button className="btn sm ghost" onClick={onAddSet}><IconPlus style={{ width: 16 }} /> Tour</button>}
         <span className="grow" />
         {editing && <button className="btn sm danger" onClick={onRemove}><IconTrash style={{ width: 16 }} /> Retirer</button>}
       </div>
     </div>
+  )
+}
+
+/** Début de séance : mode libre (tout modifiable) ou focus (on suit le programme). Rouvrable en cours de route. */
+function ModeSheet({ current, onPick, onClose }: { current?: SessionMode; onPick: (m: SessionMode) => void; onClose: () => void }) {
+  const opt = (m: SessionMode, icon: React.ReactNode, title: string, lines: string[]) => (
+    <button className={`mode-opt${current === m ? ' on' : ''}`} onClick={() => onPick(m)}>
+      <span className="mode-ico">{icon}</span>
+      <span className="grow" style={{ minWidth: 0 }}>
+        <b>{title}</b>
+        {lines.map((l) => <span key={l} className="small muted">{l}</span>)}
+      </span>
+      {current === m && <IconCheck style={{ width: 18, color: 'var(--success)', flex: 'none' }} />}
+    </button>
+  )
+  return (
+    <Sheet open onClose={onClose} title={current ? 'Changer de mode' : 'Comment tu t’entraînes ?'}>
+      <div className="stack">
+        {opt('focus', <IconTarget />, 'Mode focus', ['Tu suis le programme, rien ne te distrait.', 'Tu règles les charges, tu valides les séries, tu peux remplacer un exercice par un similaire.'])}
+        {opt('libre', <IconUnlock />, 'Mode libre', ['Tout reste modifiable en cours de route :', 'séries, répétitions, ordre, ajout ou retrait d’exercices.'])}
+        <p className="small faint" style={{ margin: 0 }}>Tu peux changer de mode à tout moment en touchant l’étiquette du mode, en haut de la séance. Réglage par défaut dans Paramètres &gt; Séances.</p>
+      </div>
+    </Sheet>
   )
 }
 

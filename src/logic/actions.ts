@@ -86,7 +86,7 @@ export function setRoutineStatus(date: string, routineId: string, status: TaskSt
 export function beginSession(program: Program | null) {
   // Les animations de la séance se préparent pendant que l'écran s'ouvre.
   if (program) void import('../ui/engine3d').then((m) => m.preloadAnims(program.exercises.flatMap((e) => [e.catalogId, ...(e.parts ?? []).map((p) => p.catalogId)]))).catch(() => {})
-  const s = startFrom(program)
+  const s = startFrom(program, Date.now(), getData().settings.sessionMode ?? 'demander')
   update((d) => ({ ...d, active: s }))
   if (getData().settings.keepAwake) setKeepAwake(true)
   refreshOngoing(s)

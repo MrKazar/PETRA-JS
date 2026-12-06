@@ -1,10 +1,14 @@
-import type { ActiveSession, IntervalStep, IntervalTimer, MoveMeasure, PartSet, PlannedSet, SupersetPart, Program, ProgramExercise, Session, SessionExercise, SessionSet } from '../data/types'
+import type { ActiveSession, SessionMode, IntervalStep, IntervalTimer, MoveMeasure, PartSet, PlannedSet, SupersetPart, Program, ProgramExercise, Session, SessionExercise, SessionSet } from '../data/types'
 import { uid } from './util'
 import { isCardio } from '../data/catalog'
 import { AMRAP_PREP_SEC, commitExercise } from './amrap'
 import { describeMove, formatChrono, isMoveUnit, moveSetSec } from './move'
 
-export function startFrom(program: Program | null, now = Date.now()): ActiveSession {
+/**
+ * Nouvelle séance. Mode : celui des réglages, sinon demandé à l'écran de séance (mode absent).
+ * Une séance sans exercice prévu est toujours en mode libre : il faut pouvoir en ajouter.
+ */
+export function startFrom(program: Program | null, now = Date.now(), pref: 'demander' | SessionMode = 'demander'): ActiveSession {
   const exercises = (program?.exercises ?? []).map(toSessionExercise)
   return {
     id: uid(),
@@ -13,8 +17,12 @@ export function startFrom(program: Program | null, now = Date.now()): ActiveSess
     startedAt: now,
     exercises,
     order: exercises.map((e) => e.id),
+    mode: !exercises.length ? 'libre' : pref === 'demander' ? undefined : pref,
   }
 }
+
+/** Mode focus : on suit le programme, seules les charges se règlent (et les répétitions d'une série à l'échec). */
+export const isFocus = (s: Pick<ActiveSession, 'mode'>) => s.mode === 'focus'
 
 export function toSessionExercise(ex: ProgramExercise): SessionExercise {
   return { ...ex, id: uid(), sets: ex.sets.map((s) => ({ ...s, done: false })) }

@@ -136,6 +136,8 @@ export interface DoneFinisher {
   items: string[]
 }
 
+export type SessionMode = 'libre' | 'focus'
+
 export interface Session {
   id: string
   programId?: string
@@ -149,6 +151,8 @@ export interface Session {
   planned?: number
   /** Exercices dans l'ordre du programme au départ (ids de séance), pour le succès « Psychorigide ». */
   order?: string[]
+  /** Mode choisi au départ : libre (tout modifiable) ou focus (charges, validation, remplacement par un similaire). */
+  mode?: SessionMode
 }
 
 export interface Rest {
@@ -210,6 +214,8 @@ export interface Settings {
   finishersEnabled: boolean
   /** Construction des exercices : guidée (chauffe, travail, hypertrophie) ou libre (séries simples). */
   exerciseMode?: 'guidee' | 'libre'
+  /** Mode de séance au départ : demandé à chaque fois (par défaut), ou toujours libre / toujours focus. */
+  sessionMode?: 'demander' | SessionMode
   vibrate: boolean
   /** Bips du minuteur d'intervalles (décompte et changement d'étape). */
   timerSound: boolean
