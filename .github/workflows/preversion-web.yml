@@ -78,7 +78,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NUM: ${{ steps.pr.outputs.number }}
-        run: bash scripts/preview/publier.sh "$RUNNER_TEMP/site" "pr-$NUM" "Préversion PR #$NUM (${{ steps.pr.outputs.sha }})"
+          SHA: ${{ steps.pr.outputs.sha }}
+        run: |
+          bash scripts/preview/publier.sh "$RUNNER_TEMP/site" "pr-$NUM" "Préversion PR #$NUM ($SHA)"
 
       - name: Poster le lien dans la PR
         env:
@@ -112,4 +114,6 @@ jobs:
       - name: Supprimer la préversion
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/preview/publier.sh "" "pr-${{ github.event.pull_request.number }}" "Suppression préversion PR #${{ github.event.pull_request.number }}"
+          NUM: ${{ github.event.pull_request.number }}
+        run: |
+          bash scripts/preview/publier.sh "" "pr-$NUM" "Suppression préversion PR #$NUM"
