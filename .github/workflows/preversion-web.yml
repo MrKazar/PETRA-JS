@@ -1,0 +1,115 @@
+name: Préversion web
+
+# Pour chaque PR : construit l'appli web et la publie sur GitHub Pages dans pr-<numéro>/,
+# avec un gabarit téléphone pour tester sur PC. Le lien est posté en commentaire de la PR.
+# La préversion est supprimée quand la PR est fermée ou fusionnée.
+# Lancement manuel possible (onglet Actions) pour une PR existante : indiquer son numéro.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Numéro de la PR à publier en préversion
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# Une seule publication à la fois sur la branche gh-pages.
+concurrency:
+  group: preversion-web-gh-pages
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    if: github.event_name == 'workflow_dispatch' || github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Trouver la PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUM: ${{ github.event.pull_request.number || inputs.pr }}
+        run: |
+          gh api "repos/${{ github.repository }}/pulls/$NUM" > pr.json
+          echo "number=$NUM" >> "$GITHUB_OUTPUT"
+          echo "sha=$(jq -r .head.sha pr.json)" >> "$GITHUB_OUTPUT"
+          echo "fork=$(jq -r '.head.repo.full_name != .base.repo.full_name' pr.json)" >> "$GITHUB_OUTPUT"
+          { echo 'title<<FIN_TITRE'; jq -r .title pr.json; echo FIN_TITRE; } >> "$GITHUB_OUTPUT"
+
+      - name: Refuser les PR venant d'un fork
+        if: steps.pr.outputs.fork == 'true'
+        run: |
+          echo "PR venant d'un fork : pas de préversion."
+          exit 1
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.pr.outputs.sha }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Construire l'appli web
+        run: npm run build
+
+      - name: Assembler la préversion
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          PR_TITLE: ${{ steps.pr.outputs.title }}
+          PR_SHA: ${{ steps.pr.outputs.sha }}
+        run: |
+          # Le gabarit vient de main s'il manque dans la PR (PR ouverte avant cet outil).
+          if [ ! -f scripts/preview/publier.sh ]; then
+            git fetch --depth 1 origin "${{ github.event.repository.default_branch }}"
+            git checkout FETCH_HEAD -- scripts/preview
+          fi
+          node scripts/preview/assembler.mjs "$RUNNER_TEMP/site"
+
+      - name: Publier sur gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUM: ${{ steps.pr.outputs.number }}
+        run: bash scripts/preview/publier.sh "$RUNNER_TEMP/site" "pr-$NUM" "Préversion PR #$NUM (${{ steps.pr.outputs.sha }})"
+
+      - name: Poster le lien dans la PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUM: ${{ steps.pr.outputs.number }}
+          SHA: ${{ steps.pr.outputs.sha }}
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          url="https://$owner.github.io/${{ github.event.repository.name }}/pr-$NUM/"
+          body=$(printf '%s\n' \
+            '<!-- preversion-web -->' \
+            "📱 **Préversion web** : $url" \
+            '' \
+            "Vue téléphone sur PC (taille d'écran au choix). Commit \`${SHA:0:7}\`. Peut prendre 1 à 2 minutes à apparaître après la publication.")
+          id=$(gh api "repos/${{ github.repository }}/issues/$NUM/comments?per_page=100" \
+            --jq '[.[] | select(.body | startswith("<!-- preversion-web -->")) | .id][0] // empty')
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api "repos/${{ github.repository }}/issues/$NUM/comments" -f body="$body" > /dev/null
+          fi
+          echo "### 📱 Préversion : $url" >> "$GITHUB_STEP_SUMMARY"
+
+  nettoyer:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Supprimer la préversion
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/preview/publier.sh "" "pr-${{ github.event.pull_request.number }}" "Suppression préversion PR #${{ github.event.pull_request.number }}"

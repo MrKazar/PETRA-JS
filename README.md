@@ -57,3 +57,11 @@ node scripts/3d/build_3d.cjs <pipeline>/src   # écrit public/3d/moteur.js et sr
 Depuis la 1.4.0.3, la triangulation des muscles du mannequin (85 % du temps de préparation d'un exercice) est faite par `build_3d.cjs` à partir de `src/data/bodyPlate.ts` et rangée dans le moteur : préparer un exercice est 5 à 7 fois plus rapide. Après une retouche de la planche, relancer `build_3d.cjs` (sinon les contours modifiés sont recalculés au téléphone, une seule fois par lancement). Node 22.13+ est nécessaire.
 
 `public/3d/moteur.js` est chargé au premier affichage d'une animation (`src/ui/engine3d.ts`) ; un seul contexte WebGL dessine toutes les vignettes (`src/ui/Ex3D.tsx`). Le test `anim3d.test.ts` vérifie que chaque exercice du catalogue a sa scène.
+
+## Préversion web des PR (tester sur PC en vue téléphone)
+
+Chaque PR est construite en appli web et publiée sur GitHub Pages par `.github/workflows/preversion-web.yml` : `https://mrkazar.github.io/PETRA-JS/pr-<numéro>/`. Le lien est posté en commentaire de la PR et mis à jour à chaque nouveau commit ; la préversion est supprimée à la fermeture de la PR. La page affiche l'appli dans un gabarit téléphone (390 × 844 par défaut, autres tailles au choix) avec « Effacer les données de test » ; `app/` ouvre l'appli seule. Les données de test vivent dans le localStorage du navigateur, communes à toutes les préversions.
+
+Pour une PR ouverte avant cet outil : Actions › Préversion web › Run workflow, avec le numéro de la PR. Réglage unique du dépôt : Settings › Pages › Source « Deploy from a branch », branche `gh-pages`, dossier `/ (root)`.
+
+Fichiers : `scripts/preview/telephone.html` (gabarit), `assembler.mjs` (gabarit + `dist/`), `publier.sh` (branche `gh-pages`).
