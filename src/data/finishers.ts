@@ -1,4 +1,5 @@
 import type { AppData, FinisherType } from './types'
+import { parseReps, type CatalogExercise } from './catalog'
 
 /** Un exercice du finisher : des répétitions, un temps tenu, ou jusqu'à l'échec. */
 export interface FinisherItem {
@@ -6,6 +7,8 @@ export interface FinisherItem {
   kind: 'reps' | 'temps' | 'echec'
   /** Répétitions, ou secondes pour un temps. */
   value?: number
+  /** Exercice du catalogue d'où il vient (pour l'animation 3D), quand on l'a pioché dans le catalogue. */
+  ex?: string
 }
 
 export interface Finisher {
@@ -121,7 +124,32 @@ const FINISHER_ANIM: Record<string, string> = {
 }
 
 /** Exercice du catalogue montré en 3D pour un exercice de finisher (d'après son nom), s'il y en a un. */
-export const finisherAnimId = (it: Pick<FinisherItem, 'name'>): string | undefined => FINISHER_ANIM[it.name.trim().toLowerCase().replace(/'/g, '’')]
+export const finisherAnimId = (it: Pick<FinisherItem, 'name' | 'ex'>): string | undefined => it.ex ?? FINISHER_ANIM[it.name.trim().toLowerCase().replace(/'/g, '’')]
+
+/** Zone du catalogue ouverte d'emblée quand on pioche un exercice pour ce type de finisher. */
+export const FINISHER_ZONE: Record<FinisherType, string> = { abdos: 'tronc', dos: 'dos', pecs: 'pectoraux', jambes: 'jambes', epaules_bras: 'epaules' }
+
+/**
+ * Exercice de finisher tiré d'un exercice du catalogue : son format au poids du corps (répétitions, temps ou échec),
+ * sinon ses répétitions de travail, sinon 10 répétitions. Le nom garde sa minuscule pour se lire « 15 pompes ».
+ */
+export function itemFromCatalog(e: CatalogExercise): FinisherItem {
+  const name = (e.nom.length > 1 && e.nom[1] === e.nom[1].toLowerCase() ? e.nom[0].toLowerCase() + e.nom.slice(1) : e.nom) + (e.par_cote ? ' par côté' : '')
+  const base = { name, ex: e.id }
+  if (e.pdc) {
+    if (e.pdc.mode === 'temps') return { ...base, kind: 'temps', value: e.pdc.duree_sec ?? 30 }
+    if (e.pdc.mode === 'echec') return { ...base, kind: 'echec' }
+    return { ...base, kind: 'reps', value: e.pdc.reps ?? 10 }
+  }
+  if (e.cardio) {
+    if (e.cardio.mode === 'intervalles') return { ...base, kind: 'temps', value: e.cardio.effort_sec }
+    if (e.cardio.mode === 'reps') return { ...base, kind: 'reps', value: e.cardio.reps }
+    return { ...base, kind: 'temps', value: 60 }
+  }
+  const r = e.travail ? parseReps(e.travail.reps) : {}
+  if (r.durationSec) return { ...base, kind: 'temps', value: r.durationSec }
+  return { ...base, kind: 'reps', value: r.reps ?? 10 }
+}
 
 /** Texte d'un exercice : « 20 squats », « Chaise contre le mur 45 s », « Suspension à la barre jusqu'à l'échec ». */
 export function formatItem(it: FinisherItem): string {
