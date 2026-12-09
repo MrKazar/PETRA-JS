@@ -9,7 +9,7 @@ import { groupLabel, isCardio, setLabels } from '../data/catalog'
 import { FINISHER_TYPES, drawFinisher, finisherAnimId, finishersOf, formatItem, type Finisher } from '../data/finishers'
 import { abandonSession, finishSession, setActive } from '../logic/actions'
 import { PREP_SEC, addSet, isFocus, buildIntervals, completeSet, extendRest, lastTime, matchingSet, moveLater, nextPending, replaceExercise, shortenRest, patchSet, pauseTimer, removeSet, repCircuit, resumeTimer, skipStep, startRest, startTimer, statsOf, syncTimer, toSessionExercise, toTimed } from '../logic/session'
-import { buzzRestOver, tap } from '../logic/native'
+import { beep, buzzRestOver, isNative, tap } from '../logic/native'
 import { formatClock, formatDuration } from '../logic/util'
 import { IntervalTimerView } from '../ui/IntervalTimer'
 import { SupersetEditor } from '../ui/SupersetEditor'
@@ -505,6 +505,8 @@ function RestPanel({ anim, next, rest, now, onAdd, onLess, onSkip }: { anim: boo
     if (over && buzzed.current !== rest.endsAt) {
       buzzed.current = rest.endsAt
       if (getData().settings.vibrate) buzzRestOver()
+      // Sur téléphone, la notification « Repos terminé » joue déjà le double ding ; ailleurs, on le joue ici.
+      if (!isNative && getData().settings.timerSound) beep(true, 2)
     }
   }, [over, rest.endsAt])
 
