@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Garde le son de fin de repos même si les ressources sont réduites. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/double_ding" />

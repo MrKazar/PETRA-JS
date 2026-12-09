@@ -3,11 +3,12 @@ import { ScanSheet, ShareSheet } from '../ui/Share'
 import { shareFinisher } from '../logic/share'
 import { useData } from '../data/store'
 import type { FinisherType } from '../data/types'
-import { DEFAULT_FINISHERS, FINISHER_EXERCISES, FINISHER_TYPES, drawFinisher, finisherTypeLabel, finishersOf, formatItem, type Finisher, type FinisherItem } from '../data/finishers'
+import { DEFAULT_FINISHERS, FINISHER_EXERCISES, FINISHER_TYPES, FINISHER_ZONE, drawFinisher, itemFromCatalog, finisherTypeLabel, finishersOf, formatItem, type Finisher, type FinisherItem } from '../data/finishers'
 import { deleteFinisher, resetFinishers, saveFinisher, saveSettings } from '../logic/actions'
 import { uid } from '../logic/util'
 import { Header, NumInput, SectionTitle, Sheet, Toggle, confirmAction, toast } from '../ui/kit'
-import { IconQr, IconCopy, IconDown, IconFlame, IconPlus, IconTrash, IconUp, IconX } from '../ui/icons'
+import { IconQr, IconCopy, IconDown, IconFlame, IconPlus, IconSearch, IconTrash, IconUp, IconX } from '../ui/icons'
+import { CatalogBrowse, CatalogFilters, CatalogResults, useCatalogSearch } from '../ui/ExercisePicker'
 
 export function FinishersScreen() {
   const data = useData()
@@ -128,6 +129,7 @@ function FinisherEditor({ initial, isNew, onClose, onDuplicate }: { initial: Fin
   const [f, setF] = useState<Finisher>(initial)
   const [picking, setPicking] = useState(initial.items.length === 0)
   const [sharing, setSharing] = useState(false)
+  const [catalog, setCatalog] = useState(false)
   const setItem = (i: number, patch: Partial<FinisherItem>) => setF({ ...f, items: f.items.map((it, j) => (j === i ? { ...it, ...patch } : it)) })
   const move = (i: number, d: number) => {
     const items = [...f.items]
@@ -185,6 +187,9 @@ function FinisherEditor({ initial, isNew, onClose, onDuplicate }: { initial: Fin
                   <IconPlus style={{ width: 14 }} /> {formatItem(it)}
                 </button>
               ))}
+              <button className="chip on" onClick={() => setCatalog(true)}>
+                <IconSearch style={{ width: 14 }} /> Tout le catalogue…
+              </button>
               <button className="chip" onClick={() => add({ name: '', kind: 'reps', value: 10 })}>
                 <IconPlus style={{ width: 14 }} /> Autre exercice…
               </button>
@@ -213,7 +218,47 @@ function FinisherEditor({ initial, isNew, onClose, onDuplicate }: { initial: Fin
             </button>
           </div>
         )}
+        {catalog && (
+          <CatalogPick
+            type={f.type}
+            onClose={() => setCatalog(false)}
+            onPick={(it) => {
+              add(it)
+              setCatalog(false)
+              toast(`Ajouté : ${formatItem(it)}`)
+            }}
+          />
+        )}
         {sharing && <ShareSheet payload={shareFinisher(f)} title={`Partager « ${f.name} »`} onClose={() => setSharing(false)} />}
+      </div>
+    </Sheet>
+  )
+}
+
+/** Choix d'un exercice dans tout le catalogue (charges, poids du corps, cardio), ouvert sur la zone du finisher. */
+function CatalogPick({ type, onClose, onPick }: { type: FinisherType; onClose: () => void; onPick: (it: FinisherItem) => void }) {
+  const base = useCatalogSearch(FINISHER_ZONE[type])
+  /** Une recherche se fait dans tout le catalogue tant qu'on n'a pas choisi soi-même une zone ou un muscle. */
+  const [touched, setTouched] = useState(false)
+  const search: typeof base = {
+    ...base,
+    setQ: (v) => {
+      const q = typeof v === 'string' ? v : v(base.q)
+      if (!touched && q.trim()) base.setZone(undefined)
+      if (!touched && !q.trim()) base.setZone(FINISHER_ZONE[type])
+      base.setQ(q)
+    },
+    setZone: (z) => { setTouched(true); base.setZone(z) },
+    setMuscle: (m) => { setTouched(true); base.setMuscle(m) },
+  }
+  return (
+    <Sheet open onClose={onClose} title="Exercice du catalogue">
+      <div className="stack">
+        <div className="small muted">Touche un exercice pour l’ajouter au finisher. Répétitions ou temps se règlent ensuite.</div>
+        <CatalogFilters {...search} />
+        <CatalogBrowse {...search} />
+        <CatalogResults search={search} onOpen={(e) => onPick(itemFromCatalog(e))} limit={150} />
+        {!search.browsing && !search.results.length && !search.secondary.length && <div className="muted center small">Aucun exercice avec ce filtre.</div>}
       </div>
     </Sheet>
   )

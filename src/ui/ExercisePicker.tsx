@@ -10,9 +10,9 @@ import { IconChevron, IconPlus, IconSearch } from './icons'
 import { Prescription, exerciseSubtitle } from './Prescription'
 import { Ex3D, Ex3DInfo } from './Ex3D'
 
-export function useCatalogSearch() {
+export function useCatalogSearch(initialZone?: string) {
   const [q, setQ] = useState('')
-  const [zone, setZone] = useState<string>()
+  const [zone, setZone] = useState<string | undefined>(initialZone)
   const [muscle, setMuscle] = useState<string>()
   const [kind, setKind] = useState<Kind>('tous')
   const equipment = useData().settings.equipment
