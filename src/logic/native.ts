@@ -4,13 +4,14 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 import { KeepAwake } from '@capacitor-community/keep-awake'
 
 const native = Capacitor.isNativePlatform()
+export const isNative = native
 
 let vibrateNotifs = true
 /** Réglage « vibration des notifications » : choisit le canal avec ou sans vibration. */
 export function setNotifVibration(on: boolean) {
   vibrateNotifs = on
 }
-const channel = (id: 'repos' | 'rappels') => (vibrateNotifs ? id : `${id}_muet`)
+const channel = (id: 'repos' | 'rappels' | 'repos_fin') => (vibrateNotifs ? id : `${id}_muet`)
 
 const REST_ID = 1001
 const ONGOING_ID = 1002
@@ -68,6 +69,25 @@ async function ensureChannels() {
       vibration: false,
       visibility: 1,
     })
+    // Fin du repos : double ding (res/raw/double_ding.wav). Android fige le son d'un canal, d'où un nouveau canal.
+    await LocalNotifications.createChannel({
+      id: 'repos_fin',
+      name: 'Fin du repos (double ding)',
+      description: 'Double ding quand le repos est fini, même hors de l’appli',
+      importance: 5,
+      sound: 'double_ding.wav',
+      vibration: true,
+      visibility: 1,
+    })
+    await LocalNotifications.createChannel({
+      id: 'repos_fin_muet',
+      name: 'Fin du repos (double ding, sans vibration)',
+      description: 'Double ding quand le repos est fini, sans vibrer',
+      importance: 5,
+      sound: 'double_ding.wav',
+      vibration: false,
+      visibility: 1,
+    })
     await LocalNotifications.createChannel({
       id: 'seance',
       name: 'Séance en cours',
@@ -93,7 +113,7 @@ export async function scheduleRestEnd(at: number, body: string) {
           id: REST_ID,
           title: 'Repos terminé',
           body,
-          channelId: channel('repos'),
+          channelId: channel('repos_fin'),
           schedule: { at: new Date(at), allowWhileIdle: true },
         },
       ],
