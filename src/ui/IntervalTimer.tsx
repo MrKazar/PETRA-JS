@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { IntervalTimer } from '../data/types'
-import { timerPosition } from '../logic/session'
+import { endsExercise, timerPosition } from '../logic/session'
 import { beep, buzzStep } from '../logic/native'
 import { formatClock, formatDuration } from '../logic/util'
 import { IconSkip, IconX } from './icons'
@@ -38,19 +38,19 @@ export function IntervalTimerView({
   const nextWork = step.kind === 'work' ? after.find((x) => x.kind === 'work') : undefined
   const following = after[0]
 
-  // Bips 3-2-1 puis bip long et vibration au changement d'étape.
+  // Bips 3-2-1 puis bip long et vibration au changement d'étape ; triple bip à la fin de la dernière série d'un exercice.
   const last = useRef<{ index: number; secs: number }>({ index: pos.index, secs })
   useEffect(() => {
     const prev = last.current
     last.current = { index: pos.index, secs }
     if (paused) return
     if (pos.index !== prev.index) {
-      if (sound) beep(true)
+      if (sound) beep(true, pos.index > prev.index && endsExercise(timer.steps, pos.index - 1) ? 3 : 1)
       if (vibrate) buzzStep()
     } else if (secs !== prev.secs && secs <= 3 && secs >= 1) {
       if (sound) beep()
     }
-  }, [pos.index, secs, paused, sound, vibrate])
+  }, [pos.index, secs, paused, sound, vibrate, timer.steps])
 
   const progress = step.sec ? Math.min(100, (1 - pos.left / step.sec) * 100) : 0
 

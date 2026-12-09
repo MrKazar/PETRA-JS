@@ -471,6 +471,13 @@ export function skipStep(s: ActiveSession, now = Date.now()): ActiveSession {
   return syncTimer({ ...s, timer: { ...s.timer, startedAt: s.timer.startedAt - left * 1000 } }, now)
 }
 
+/** L'étape i est-elle la dernière série de son exercice dans le minuteur (fin de l'exercice) ? */
+export function endsExercise(steps: IntervalStep[], i: number): boolean {
+  const step = steps[i]
+  if (step?.kind !== 'work' || step.exId == null) return false
+  return !steps.slice(i + 1).some((x) => x.kind === 'work' && x.exId === step.exId)
+}
+
 /** Quand chaque étape commence, en heure réelle (pour les notifications écran verrouillé). */
 export function timerSchedule(t: IntervalTimer): { at: number; step: IntervalStep; i: number }[] {
   let at = t.startedAt + t.pausedMs
