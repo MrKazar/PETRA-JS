@@ -144,7 +144,7 @@ export function itemFromCatalog(e: CatalogExercise): FinisherItem {
   if (e.cardio) {
     if (e.cardio.mode === 'intervalles') return { ...base, kind: 'temps', value: e.cardio.effort_sec }
     if (e.cardio.mode === 'reps') return { ...base, kind: 'reps', value: e.cardio.reps }
-    return { ...base, kind: 'temps', value: 60 }
+    return { ...base, kind: 'temps', value: Math.round(e.cardio.duree_min * 60) }
   }
   const r = e.travail ? parseReps(e.travail.reps) : {}
   if (r.durationSec) return { ...base, kind: 'temps', value: r.durationSec }
