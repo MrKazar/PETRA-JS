@@ -416,6 +416,14 @@ export function startTimer(s: ActiveSession, now = Date.now(), withFollowing = f
   return { ...s, rest: undefined, timer: { steps, startedAt: now, pausedMs: 0 } }
 }
 
+/** Minuteur sur un seul exercice (mode focus) : ses séries en durée qui restent, repos compris. */
+export function startTimerFor(s: ActiveSession, exId: string, now = Date.now()): ActiveSession {
+  const ex = s.exercises.find((e) => e.id === exId)
+  const steps = ex ? buildIntervals({ exercises: [ex] }) : []
+  if (steps.length < 2) return s
+  return { ...s, rest: undefined, timer: { steps, startedAt: now, pausedMs: 0 } }
+}
+
 export interface TimerPosition {
   /** Étape en cours (steps.length quand tout est fini). */
   index: number

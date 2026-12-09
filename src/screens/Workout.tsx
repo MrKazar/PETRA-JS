@@ -8,7 +8,7 @@ import type { ActiveSession, FinisherType, PartSet, SessionExercise, SessionMode
 import { groupLabel, isCardio, setLabels } from '../data/catalog'
 import { FINISHER_TYPES, drawFinisher, finisherAnimId, finishersOf, formatItem, type Finisher } from '../data/finishers'
 import { abandonSession, finishSession, setActive } from '../logic/actions'
-import { PREP_SEC, addSet, isFocus, buildIntervals, completeSet, extendRest, lastTime, matchingSet, moveLater, nextPending, replaceExercise, shortenRest, patchSet, pauseTimer, removeSet, repCircuit, resumeTimer, skipStep, startRest, startTimer, statsOf, syncTimer, toSessionExercise, toTimed } from '../logic/session'
+import { PREP_SEC, addSet, isFocus, startTimerFor, buildIntervals, completeSet, extendRest, lastTime, matchingSet, moveLater, nextPending, replaceExercise, shortenRest, patchSet, pauseTimer, removeSet, repCircuit, resumeTimer, skipStep, startRest, startTimer, statsOf, syncTimer, toSessionExercise, toTimed } from '../logic/session'
 import { buzzRestOver, tap } from '../logic/native'
 import { formatClock, formatDuration } from '../logic/util'
 import { IntervalTimerView } from '../ui/IntervalTimer'
@@ -171,7 +171,7 @@ export function WorkoutScreen() {
         {s.rest && <RestPanel anim={data.settings.anim3d !== false} next={up ? { id: up.exercise.catalogId, name: up.exercise.name, set: setLabels(up.exercise.sets)[up.index] } : undefined} rest={s.rest} now={now} onAdd={() => apply((a) => extendRest(a, 15))} onLess={() => apply((a) => shortenRest(a, 15))} onSkip={() => apply((a) => ({ ...a, rest: undefined }))} />}
 
         <div className="row small muted between">
-          <span className="row" style={{ gap: 8 }}>
+          <span className="row" style={{ gap: 8, whiteSpace: 'nowrap', flex: 'none' }}>
             {st.setsDone}/{st.setsTotal} séries
             {s.mode && s.exercises.length > 0 && (
               <button className={`mode-chip${focus ? ' on' : ''}`} onClick={() => setModeOpen(true)} aria-label={`Mode ${focus ? 'focus' : 'libre'}, changer`}>
@@ -207,6 +207,8 @@ export function WorkoutScreen() {
             onReplace={() => setReplacing(ex)}
             onCheck={(i) => onCheck(ex, i)}
             onPatch={(i, patch) => apply((a) => patchSet(a, ex.id, i, patch))}
+            onTimer={() => { tap(); apply((a) => startTimerFor(a, ex.id)) }}
+            onChrono={(i) => { tap(); setChrono({ exId: ex.id, index: i }) }}
           />
         ) : (
           <ExerciseCard
@@ -374,7 +376,7 @@ export function WorkoutScreen() {
       )
     })()}
 
-    {!amrapRun && !chrono && (undo || (curEx && curSet && (!focus || curEx.amrap || curEx.move?.chrono || circuitWork.length > 0))) && (
+    {!amrapRun && !chrono && (undo || (curEx && curSet && (!focus || curEx.amrap))) && (
       <div className="dock">
         {undo && (
           <div className="undo">
@@ -401,17 +403,17 @@ export function WorkoutScreen() {
                 <IconPlay /> <span className="ellipsis">Faire au minuteur</span>
               </button>
             )}
-            {circuitWork.length >= 2 && (
+            {!focus && circuitWork.length >= 2 && (
               <button className="btn block big" onClick={() => { tap(); apply((a) => startTimer(a)) }}>
                 <IconPlay /> <span className="ellipsis">Minuteur · {circuitWork.length} tours · {formatDuration(circuitSec)}</span>
               </button>
             )}
-            {circuitWork.length >= 1 && nextNames.length > 0 && (
+            {!focus && circuitWork.length >= 1 && nextNames.length > 0 && (
               <button className="btn sm ghost block" onClick={() => { tap(); apply((a) => startTimer(a, Date.now(), true)) }}>
                 <span className="ellipsis">Minuteur en circuit avec {nextNames.join(', ')} ({chained.length} tours)</span>
               </button>
             )}
-            {curEx.move?.chrono && !curEx.parts && (
+            {!focus && curEx.move?.chrono && !curEx.parts && (
               <button className="btn block big" onClick={() => { tap(); setChrono({ exId: curEx.id, index: up.index }) }}>
                 <IconPlay /> <span className="ellipsis">Lancer le chrono · {setLabels(curEx.sets)[up.index]}</span>
               </button>
@@ -703,7 +705,7 @@ function ExerciseCard({
  * Mode focus : une carte réduite par exercice. La série à faire (répétitions figées, charge réglable),
  * les séries faites en une ligne, et un seul bouton pour valider.
  */
-function FocusCard({ anim, cardRef, ex, last, current, onReplace, onCheck, onPatch }: {
+function FocusCard({ anim, cardRef, ex, last, current, onReplace, onCheck, onPatch, onTimer, onChrono }: {
   anim: boolean
   cardRef: (el: HTMLDivElement | null) => void
   ex: SessionExercise
@@ -712,6 +714,10 @@ function FocusCard({ anim, cardRef, ex, last, current, onReplace, onCheck, onPat
   onReplace: () => void
   onCheck: (i: number) => void
   onPatch: (i: number, p: { reps?: number; weight?: number; parts?: PartSet[] }) => void
+  /** Exercice en durée : le minuteur enchaîne ses séries et les valide tout seul. */
+  onTimer: () => void
+  /** Exercice en déplacement chronométré : le chrono de la série. */
+  onChrono: (i: number) => void
 }) {
   const [open, setOpen] = useState(false)
   const labels = setLabels(ex.sets)
@@ -734,6 +740,11 @@ function FocusCard({ anim, cardRef, ex, last, current, onReplace, onCheck, onPat
   const set = i >= 0 ? ex.sets[i] : undefined
   const prev = set && last ? matchingSet(last.sets, ex.sets, i) : undefined
   const loads = ex.usesLoad !== false && !isCardio(ex)
+  // Séries en durée qui restent : un seul bouton lance le minuteur, qui valide chaque série à la fin.
+  const timed = !ex.parts && set?.durationSec != null ? ex.sets.filter((x) => !x.done && x.durationSec != null) : []
+  const timedSec = timed.reduce((a, x, k) => a + x.durationSec! + (k < timed.length - 1 ? x.restSec ?? ex.restSec : 0), 0)
+  const sameDur = timed.every((x) => x.durationSec === timed[0]?.durationSec)
+  const chrono = !ex.parts && !!ex.move?.chrono && !!set
   return (
     <div ref={cardRef} className={`card focus-card${current ? ' accent' : ''}`} style={{ scrollMarginTop: 120 }}>
       <div className="row" style={{ gap: 10 }}>
@@ -767,6 +778,7 @@ function FocusCard({ anim, cardRef, ex, last, current, onReplace, onCheck, onPat
                   )}
                 </div>
               )}
+              {timed.length > 1 && <div className="hint">{timed.length} séries enchaînées · repos {formatDuration(set!.restSec ?? ex.restSec)}</div>}
               {prev && <div className="hint" style={{ color: 'var(--khaki)' }}>Avant : {shortSet(prev)}</div>}
             </div>
             {!ex.parts && loads && set.durationSec == null && (
@@ -791,11 +803,19 @@ function FocusCard({ anim, cardRef, ex, last, current, onReplace, onCheck, onPat
           })}
         </div>
       )}
-      {set && (
+      {set && (timed.length ? (
+        <button className={`btn block big${current ? ' primary' : ''}`} style={{ marginTop: 10 }} onClick={onTimer}>
+          <IconPlay /> <span className="ellipsis">Minuteur · {timed.length > 1 && sameDur ? `${timed.length} × ${formatDuration(timed[0].durationSec!)}` : formatDuration(timedSec)}</span>
+        </button>
+      ) : chrono ? (
+        <button className={`btn block big${current ? ' primary' : ''}`} style={{ marginTop: 10 }} onClick={() => onChrono(i)}>
+          <IconPlay /> <span className="ellipsis">Chrono · {labels[i]} ({i + 1}/{total})</span>
+        </button>
+      ) : (
         <button className={`btn block big${current ? ' primary' : ''}`} style={{ marginTop: 10 }} onClick={() => onCheck(i)}>
           <IconCheck /> <span className="ellipsis">Valider · {ex.parts ? `tour ${i + 1}/${total}` : `${labels[i]} (${i + 1}/${total})`}</span>
         </button>
-      )}
+      ))}
       {(lastDone != null || !doneIdx.length) && (
         <div className="row" style={{ marginTop: 6 }}>
           {lastDone != null && <button className="btn sm ghost" onClick={() => onCheck(lastDone)}>Annuler la dernière</button>}
