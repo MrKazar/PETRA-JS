@@ -34,7 +34,7 @@ export function AmrapSummary({ ex, sessions }: { ex: ProgramExercise; sessions: 
 }
 
 /** Carte de l'AMRAP pendant la séance : avant le départ (objectifs) ou une fois enregistré (score). */
-export function AmrapCard({ ex, sessions, before, current, cardRef, onStart, onRemove }: { ex: SessionExercise; sessions: Session[]; before: number; current: boolean; cardRef: (el: HTMLDivElement | null) => void; onStart: () => void; onRemove: () => void }) {
+export function AmrapCard({ ex, sessions, before, current, cardRef, onStart, onRemove }: { ex: SessionExercise; sessions: Session[]; before: number; current: boolean; cardRef: (el: HTMLDivElement | null) => void; onStart: () => void; onRemove?: () => void }) {
   const hist = amrapHistory(sessions, amrapKey(ex), before)
   const best = bestOf(hist)
   const last = hist[hist.length - 1]
@@ -72,7 +72,7 @@ export function AmrapCard({ ex, sessions, before, current, cardRef, onStart, onR
       <button className="btn primary block big" style={{ marginTop: 12 }} onClick={onStart}><IconPlay style={{ width: 16 }} /> Lancer l’AMRAP</button>
       <div className="row" style={{ marginTop: 6 }}>
         <span className="small faint grow">Décompte de 10 s avant le départ</span>
-        <button className="btn sm ghost" onClick={onRemove}>Retirer</button>
+        {onRemove && <button className="btn sm ghost" onClick={onRemove}>Retirer</button>}
       </div>
     </div>
   )

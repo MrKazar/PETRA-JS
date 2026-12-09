@@ -158,6 +158,21 @@ export function SettingsSectionScreen({ section }: { section: SettingsSection })
                 : 'Les nouveaux exercices arrivent avec chauffe, 2 séries de travail et hypertrophie, charges calculées depuis la charge de travail. Tes programmes actuels ne changent pas.'}
             </div>
           </div>
+          <div className="stack" style={{ gap: 6 }}>
+            <div style={{ fontWeight: 600 }}>Mode de séance</div>
+            <div className="seg">
+              <button className={(s.sessionMode ?? 'demander') === 'demander' ? 'on' : ''} onClick={() => saveSettings({ sessionMode: 'demander' })}>Demander</button>
+              <button className={s.sessionMode === 'focus' ? 'on' : ''} onClick={() => saveSettings({ sessionMode: 'focus' })}>Focus</button>
+              <button className={s.sessionMode === 'libre' ? 'on' : ''} onClick={() => saveSettings({ sessionMode: 'libre' })}>Libre</button>
+            </div>
+            <div className="small muted">
+              {s.sessionMode === 'focus'
+                ? 'Chaque séance démarre en mode focus : tu règles les charges, tu valides les séries et tu peux remplacer un exercice par un similaire.'
+                : s.sessionMode === 'libre'
+                  ? 'Chaque séance démarre en mode libre : tout reste modifiable en cours de route.'
+                  : 'Le choix entre mode focus et mode libre t’est proposé au début de chaque séance.'}
+            </div>
+          </div>
           <div className="row">
             <div className="grow">
               <div style={{ fontWeight: 600 }}>Vibrer à la fin du repos</div>

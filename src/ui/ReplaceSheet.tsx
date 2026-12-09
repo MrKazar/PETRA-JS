@@ -13,7 +13,7 @@ const KIND_LABEL = { libre: 'Charge libre', machine: 'Machine / poulie', pdc: 'P
  * « Remplacer » en séance : les exercices du même muscle, rangés par matériel (machine prise, pas d'haltères…).
  * Pour cette séance seulement : le programme ne change pas.
  */
-export function ReplaceSheet({ ex, mode, defaultRest, onClose, onPick }: { ex: SessionExercise; mode: 'guidee' | 'libre'; defaultRest: number; onClose: () => void; onPick: (p: ProgramExercise) => void }) {
+export function ReplaceSheet({ ex, mode, similarOnly, defaultRest, onClose, onPick }: { ex: SessionExercise; mode: 'guidee' | 'libre'; /** Mode focus : seulement les exercices similaires (même muscle). */ similarOnly?: boolean; defaultRest: number; onClose: () => void; onPick: (p: ProgramExercise) => void }) {
   const [searching, setSearching] = useState(false)
   const cur = findCatalog(ex.catalogId)
   const muscle = cur ? muscleIdOf(cur) : undefined
@@ -51,9 +51,11 @@ export function ReplaceSheet({ ex, mode, defaultRest, onClose, onPick }: { ex: S
             </div>
           ))}
           {!groups.length && <div className="muted small center">Pas d’autre exercice pour ce muscle dans le catalogue.</div>}
-          <button className="btn block" onClick={() => setSearching(true)}>
-            <IconSearch /> Chercher dans tout le catalogue
-          </button>
+          {!similarOnly && (
+            <button className="btn block" onClick={() => setSearching(true)}>
+              <IconSearch /> Chercher dans tout le catalogue
+            </button>
+          )}
         </div>
       </Sheet>
       <ExercisePicker open={searching} onClose={() => setSearching(false)} defaultRest={defaultRest} onPick={onPick} mode={mode} />

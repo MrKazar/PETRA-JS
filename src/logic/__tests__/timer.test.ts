@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ActiveSession, SessionExercise } from '../../data/types'
-import { PREP_SEC, buildIntervals, pauseTimer, resumeTimer, skipStep, startTimer, syncTimer, timerPosition } from '../session'
+import { PREP_SEC, buildIntervals, endsExercise, pauseTimer, resumeTimer, skipStep, startTimer, syncTimer, timerPosition } from '../session'
 
 const ex = (id: string, n: number, sec: number | undefined, rest: number): SessionExercise => ({
   id, name: id, group: 'cardio', parCote: false, restSec: rest,
@@ -20,6 +20,14 @@ describe('minuteur d’intervalles', () => {
     const steps = buildIntervals(session(ex('Battle ropes', 10, 15, 30), ex('Planche', 4, 45, 30), ex('Corde', 12, 20, 10)))
     expect(steps.filter((x) => x.kind === 'work')).toHaveLength(10)
     expect(steps.filter((x) => x.kind === 'rest').every((x) => x.sec === 30)).toBe(true)
+  })
+
+  it('repère la dernière série de chaque exercice (triple bip)', () => {
+    const steps = buildIntervals(session(ex('Step', 2, 30, 15), ex('Burpees', 2, 30, 15)), true)
+    const ends = steps.map((x, i) => (endsExercise(steps, i) ? x.name : null)).filter(Boolean)
+    expect(ends).toEqual(['Step', 'Burpees'])
+    expect(endsExercise(steps, 1)).toBe(false)
+    expect(endsExercise(steps, steps.length - 1)).toBe(true)
   })
 
   it('rien à chronométrer quand la prochaine série est en répétitions', () => {
