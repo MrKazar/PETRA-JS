@@ -34,7 +34,11 @@ public class RestTimerPlugin extends Plugin {
     public void load() {
         instance = this;
         createChannel(getContext());
-        createEndChannels(getContext());
+        try {
+            createEndChannels(getContext());
+        } catch (Exception ignored) {
+            // réessayé par ensureChannels() avant chaque programmation
+        }
     }
 
     static void createChannel(Context ctx) {
@@ -83,6 +87,23 @@ public class RestTimerPlugin extends Plugin {
                 nm.createNotificationChannel(ch);
             }
         }
+    }
+
+    /** Recrée au besoin les canaux sonores et dit lesquels existent vraiment (sinon Android jette la notification). */
+    @PluginMethod
+    public void ensureChannels(PluginCall call) {
+        JSObject out = new JSObject();
+        try {
+            createEndChannels(getContext());
+        } catch (Exception e) {
+            out.put("error", String.valueOf(e));
+        }
+        NotificationManager nm = getContext().getSystemService(NotificationManager.class);
+        JSObject ok = new JSObject();
+        String[] ids = { "repos_alarme", "repos_alarme_muet", "minuteur_alarme", "minuteur_alarme_muet", "minuteur_fin_alarme", "minuteur_fin_alarme_muet" };
+        for (String id : ids) ok.put(id, Build.VERSION.SDK_INT < Build.VERSION_CODES.O || (nm != null && nm.getNotificationChannel(id) != null));
+        out.put("channels", ok);
+        call.resolve(out);
     }
 
     private PendingIntent action(Context ctx, String kind, int code) {

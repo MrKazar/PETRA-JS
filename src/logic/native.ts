@@ -96,7 +96,7 @@ export async function scheduleRestEnd(at: number, body: string) {
           id: REST_ID,
           title: 'Repos terminé',
           body,
-          channelId: android ? channel('repos_alarme') : channel('repos'),
+          channelId: await soundChannel('repos_alarme'),
           schedule: { at: new Date(at), allowWhileIdle: true },
         },
       ],
@@ -118,11 +118,26 @@ export async function cancelRestEnd() {
 /* ---------- Compte à rebours du repos sur l'écran verrouillé (plugin Android RestTimer) ---------- */
 
 interface RestTimerPlugin {
+  ensureChannels(): Promise<{ channels: Record<string, boolean>; error?: string }>
   show(o: { endsAt: number; title: string; body: string }): Promise<void>
   hide(): Promise<void>
   addListener(event: 'action', cb: (e: { kind: 'add' | 'skip' }) => void): Promise<{ remove(): Promise<void> }>
 }
 const RestTimer = registerPlugin<RestTimerPlugin>('RestTimer')
+
+let alarmChannels: Record<string, boolean> | undefined
+/** Canal « alarme » natif s'il existe vraiment ; sinon l'ancien canal (son de notification), pour ne jamais perdre l'alerte. */
+async function soundChannel(id: 'repos_alarme' | 'minuteur_alarme' | 'minuteur_fin_alarme'): Promise<string> {
+  const fallback = channel('repos')
+  if (!android) return fallback
+  try {
+    if (!alarmChannels || !Object.values(alarmChannels).every(Boolean)) alarmChannels = (await RestTimer.ensureChannels()).channels
+  } catch {
+    return fallback
+  }
+  const want = channel(id)
+  return alarmChannels?.[want] ? want : fallback
+}
 
 /** Affiche le temps de repos restant dans une notification (il défile tout seul, écran verrouillé). */
 export async function showRestCountdown(endsAt: number, title: string, body: string) {
@@ -159,6 +174,8 @@ export async function scheduleIntervals(items: { at: number; title: string; body
   const future = items.filter((x) => x.at > Date.now() + 500).slice(0, INTERVAL_MAX)
   if (!future.length || !(await ensurePermission())) return
   await ensureChannels()
+  const step = await soundChannel('minuteur_alarme')
+  const end = await soundChannel('minuteur_fin_alarme')
   try {
     await LocalNotifications.schedule({
       notifications: future.map((x, i) => ({
@@ -166,7 +183,7 @@ export async function scheduleIntervals(items: { at: number; title: string; body
         title: x.title,
         body: x.body,
         // Sur Android, canaux « alarme » (natifs) : un ding par étape, trois à la fin d'un exercice.
-        channelId: android ? channel(x.endsExercise ? 'minuteur_fin_alarme' : 'minuteur_alarme') : channel('repos'),
+        channelId: x.endsExercise ? end : step,
         schedule: { at: new Date(x.at), allowWhileIdle: true },
       })),
     })
