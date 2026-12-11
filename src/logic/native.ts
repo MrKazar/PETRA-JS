@@ -189,7 +189,6 @@ export function testDing(volume = dingVolume) {
   else beep(true, 2)
 }
 
-let alarmChannels: Record<string, boolean> | undefined
 /**
  * Canal de la notification : silencieux quand l'appli joue elle-même le ding, sinon canal « alarme » natif,
  * et l'ancien canal (son de notification) si le canal voulu n'existe pas, pour ne jamais perdre l'alerte.
@@ -198,13 +197,15 @@ async function soundChannel(wanted: 'repos_alarme' | 'minuteur_alarme' | 'minute
   const fallback = channel('repos')
   if (!android) return fallback
   const id: ChannelId = dingsByApp() ? 'fin_silence' : wanted
+  // Demandé à chaque fois (appel natif léger) : un canal supprimé dans les réglages est recréé, jamais de cache périmé.
+  let channels: Record<string, boolean>
   try {
-    if (!alarmChannels || !Object.values(alarmChannels).every(Boolean)) alarmChannels = (await RestTimer.ensureChannels()).channels
+    channels = (await RestTimer.ensureChannels()).channels ?? {}
   } catch {
     return fallback
   }
   const want = channel(id)
-  return alarmChannels?.[want] ? want : fallback
+  return channels[want] ? want : fallback
 }
 
 /** Affiche le temps de repos restant dans une notification (il défile tout seul, écran verrouillé). */
