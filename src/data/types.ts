@@ -63,6 +63,8 @@ export interface ProgramExercise {
   workLoad?: number
   /** Écart entre deux charges possibles (kg), réglé à la main ; sinon d'après le matériel (logic/loads). */
   loadStep?: number
+  /** Secondes ajoutées à chaque série en temps quand la progression le propose (défaut 5 s). */
+  timeStep?: number
   restSec: number
   sets: PlannedSet[]
   note?: string

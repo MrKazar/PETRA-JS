@@ -80,6 +80,45 @@ export interface OverloadSuggestion {
   streak: number
   /** Machine / poulie dont on ne connaît pas encore l'écart entre deux plaques : à demander avant d'appliquer. */
   needsStep?: boolean
+  /** 'temps' : séries au minuteur, from / to en secondes (sinon charge en kg). */
+  kind?: 'temps'
+}
+
+/** Pas par défaut de la progression en temps, en secondes. */
+export const TIME_STEP = 5
+
+/** Séries en temps du programme (gainage, battle ropes…), hors exercices en déplacement. */
+const timedSets = (e: ProgramExercise) => (e.move || e.parts ? [] : e.sets.filter((x) => (x.durationSec ?? 0) > 0))
+
+/**
+ * Progression en temps : si les dernières séances ont toutes leurs séries au minuteur tenues jusqu'au bout
+ * (durée prévue atteinte), on propose d'ajouter le pas (5 s par défaut) à chaque série.
+ */
+export function timeSuggestion(e: ProgramExercise, sessions: Session[], programId: string, streak = OVERLOAD_STREAK): OverloadSuggestion | undefined {
+  const planned = timedSets(e)
+  if (!planned.length) return undefined
+  const from = Math.max(...planned.map((x) => x.durationSec!))
+  const key = exerciseKey(e)
+  const recent = [...sessions]
+    .filter((s) => s.programId === programId)
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .map((s) => s.exercises.find((x) => exerciseKey(x) === key))
+    .filter((x): x is SessionExercise => !!x)
+    .slice(0, streak)
+  if (recent.length < streak) return undefined
+  const ok = recent.every((x) => {
+    const done = x.sets.filter((s) => s.done && (s.durationSec ?? 0) > 0)
+    return done.length >= planned.length && done.every((s) => s.durationSec! >= from)
+  })
+  if (!ok) return undefined
+  const step = e.timeStep && e.timeStep > 0 ? e.timeStep : TIME_STEP
+  return { exerciseId: e.id, name: e.name, from, to: from + step, streak, kind: 'temps' }
+}
+
+/** Ajoute le pas à chaque série en temps (les plus courtes gardent leur écart). */
+export function withTimeIncrease(e: ProgramExercise, from: number, to: number): ProgramExercise {
+  const add = to - from
+  return { ...e, sets: e.sets.map((s) => ((s.durationSec ?? 0) > 0 ? { ...s, durationSec: s.durationSec! + add } : s)) }
 }
 
 /**
@@ -87,6 +126,10 @@ export interface OverloadSuggestion {
  * réussies (répétitions prévues atteintes, à la charge de travail ou plus), on propose d'augmenter.
  */
 export function overloadSuggestion(e: ProgramExercise, sessions: Session[], programId: string, streak = OVERLOAD_STREAK): OverloadSuggestion | undefined {
+  return loadSuggestion(e, sessions, programId, streak) ?? timeSuggestion(e, sessions, programId, streak)
+}
+
+function loadSuggestion(e: ProgramExercise, sessions: Session[], programId: string, streak: number): OverloadSuggestion | undefined {
   if (e.usesLoad === false || e.parts) return undefined
   const from = referenceLoad(e)
   if (!from) return undefined

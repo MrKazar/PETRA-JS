@@ -6,7 +6,7 @@ import type { ActiveSession, DefiDay, DoneFinisher, Program, ProgramExercise, Se
 import { cancelIntervalDings, cancelIntervals, cancelRestDing, cancelRestEnd, scheduleIntervalDings, scheduleRestDing, hideOngoing, hideOngoingOnly, hideRestCountdown, onRestAction, scheduleIntervals, scheduleRestEnd, setKeepAwake, showOngoing, showRestCountdown } from './native'
 import { describeSet, endsExercise as endsExerciseStep, extendRest, finalize, nextPending, startFrom, statsOf, timerSchedule } from './session'
 import { withWorkLoad } from '../data/catalog'
-import { withOverload, type OverloadSuggestion } from './progress'
+import { withOverload, withTimeIncrease, type OverloadSuggestion } from './progress'
 import { dateKey, formatDuration } from './util'
 
 /** Compteurs locaux des succès secrets (appuis sur l'emblème, thèmes essayés, partages). */
@@ -36,9 +36,18 @@ export function resetFinishers() {
 
 /** Surcharge progressive acceptée : nouvelle charge de travail (chauffe et hypertrophie suivent). */
 export function applyOverload(programId: string, s: OverloadSuggestion) {
+  const up = (e: ProgramExercise) => (s.kind === 'temps' ? withTimeIncrease(e, s.from, s.to) : withOverload(e, s.from, s.to, withWorkLoad))
   update((d) => ({
     ...d,
-    programs: d.programs.map((p) => (p.id !== programId ? p : { ...p, exercises: p.exercises.map((e) => (e.id === s.exerciseId ? withOverload(e, s.from, s.to, withWorkLoad) : e)) })),
+    programs: d.programs.map((p) => (p.id !== programId ? p : { ...p, exercises: p.exercises.map((e) => (e.id === s.exerciseId ? up(e) : e)) })),
+  }))
+}
+
+/** Pas de la progression en temps (secondes) d'un exercice : retenu pour les prochaines fois. */
+export function setTimeStep(programId: string, exerciseId: string, step: number) {
+  update((d) => ({
+    ...d,
+    programs: d.programs.map((p) => (p.id !== programId ? p : { ...p, exercises: p.exercises.map((e) => (e.id === exerciseId ? { ...e, timeStep: step > 0 ? step : undefined } : e)) })),
   }))
 }
 
