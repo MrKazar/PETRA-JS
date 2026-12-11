@@ -33,6 +33,10 @@ npm run android:sync && npx cap open android   # ouvrir dans Android Studio
 
 Chaque push sur `main` lance le workflow **APK Android** : tests, construction de l'APK et publication d'une release `v<version>` (la version vient de `package.json`). Pour sortir une nouvelle version, augmente `version` dans `package.json`.
 
+Le build de l'APK (Linux) et celui de PCTRA (Windows) tournent en parallèle, avec caches Gradle, npm et Electron. La release n'est créée qu'une fois les deux réussis, avec tous les fichiers d'un coup.
+
+**Fusion automatique** : une PR qui porte l'étiquette `fusion-auto` est fusionnée dans `main` dès que les deux builds sont verts (job `fusion-auto`), puis la publication est lancée. Sans l'étiquette, rien ne change : on fusionne à la main.
+
 ## Signature
 
 Pour que chaque nouvel APK s'installe par-dessus le précédent, il faut toujours la même clé. Ajoute dans **Settings > Secrets and variables > Actions** du dépôt :

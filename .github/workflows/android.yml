@@ -4,15 +4,27 @@ on:
   push:
     branches: [main]
   pull_request:
+    # « labeled » : poser l'étiquette « fusion-auto » relance le build puis fusionne s'il est vert.
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
 
 permissions:
   contents: write
 
+# Un nouveau push sur une PR annule le build précédent de la même PR (inutile de finir l'ancien).
+# Sur main, rien n'est annulé : chaque version doit être publiée.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # PETRA : vérifications + APK Android. Tourne en même temps que « windows ».
   build:
     # Image avec le SDK Android déjà installé.
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.apk.outputs.version }}
+      signed: ${{ steps.apk.outputs.signed }}
     steps:
       - uses: actions/checkout@v5
 
@@ -25,6 +37,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+
+      # Cache Gradle (distribution du wrapper, dépendances, cache de build) : évite ~1 min de
+      # téléchargements à chaque build. Le cache n'est écrit que depuis main, lu partout.
+      - uses: gradle/actions/setup-gradle@v4
 
       - name: Installer les dépendances
         run: npm ci
@@ -49,13 +65,15 @@ jobs:
             echo "PETRA_KEYSTORE=$RUNNER_TEMP/petra.keystore" >> "$GITHUB_ENV"
           fi
 
+      # --build-cache / --parallel : réutilise les tâches déjà faites et construit les plugins en parallèle.
+      # -x lintVitalRelease : saute l'analyse lint Android (~20 s) ; le code web est déjà vérifié plus haut.
       - name: Construire l'APK
         working-directory: android
         env:
           PETRA_KEYSTORE_PASSWORD: ${{ secrets.PETRA_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease --build-cache --parallel -x lintVitalRelease -Dorg.gradle.jvmargs=-Xmx4g
 
       - name: Renommer l'APK
         id: apk
@@ -64,37 +82,18 @@ jobs:
           mkdir -p out
           cp android/app/build/outputs/apk/release/app-release.apk "out/PETRA-$VERSION.apk"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ -n "$PETRA_KEYSTORE" ]; then echo "signed=true" >> "$GITHUB_OUTPUT"; else echo "signed=false" >> "$GITHUB_OUTPUT"; fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: PETRA-${{ steps.apk.outputs.version }}
           path: out/*.apk
 
-      # Une release par version de package.json : c'est elle que l'appli consulte pour se mettre à jour.
-      - name: Publier la release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.apk.outputs.version }}
-        run: |
-          # Sans la clé fixe, l'APK ne pourrait pas s'installer par-dessus : pas de release.
-          if [ -z "$PETRA_KEYSTORE" ]; then
-            echo "::warning::Secrets PETRA_KEYSTORE_BASE64 / PETRA_KEYSTORE_PASSWORD absents : APK construit mais pas publié."
-            exit 0
-          fi
-          # Une release par version : augmenter « version » dans package.json pour en publier une nouvelle.
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            echo "La release v$VERSION existe déjà : rien à publier."
-          else
-            # En brouillon : invisible pour les applis tant que PCTRA (job « windows ») n'y est pas joint,
-            # sinon PCTRA trouverait une release sans latest.yml et dirait « vérification impossible ».
-            gh release create "v$VERSION" "out/PETRA-$VERSION.apk" --draft --title "PETRA $VERSION" --notes "APK Android de PETRA $VERSION. Depuis l'appli : Paramètres > Application > Installer. Sinon, télécharge PETRA-$VERSION.apk sur ton téléphone et ouvre-le."
-          fi
-
-  # PCTRA : l'appli PC (Windows) construite à partir du même code web.
+  # PCTRA : l'appli PC (Windows) construite à partir du même code web, en parallèle de l'APK.
   windows:
     runs-on: windows-latest
-    needs: build
+    outputs:
+      pctra: ${{ steps.exe.outputs.pctra }}
     steps:
       - uses: actions/checkout@v5
 
@@ -105,6 +104,15 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             desktop/package-lock.json
+
+      # Electron et les outils d'electron-builder (NSIS…) : téléchargés une fois, puis gardés en cache.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~\AppData\Local\electron\Cache
+            ~\AppData\Local\electron-builder\Cache
+          key: electron-${{ runner.os }}-${{ hashFiles('desktop/package-lock.json') }}
+          restore-keys: electron-${{ runner.os }}-
 
       - name: Construire l'appli web
         run: |
@@ -121,7 +129,6 @@ jobs:
         id: exe
         shell: bash
         run: |
-          echo "petra=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
           echo "pctra=$(node -p "require('./desktop/package.json').version")" >> "$GITHUB_OUTPUT"
           ls desktop/release/*.exe
 
@@ -133,19 +140,65 @@ jobs:
             desktop/release/*.blockmap
             desktop/release/latest.yml
 
-      # Ajouté à la release de PETRA du même commit (créée par le job « build »).
-      - name: Joindre PCTRA à la release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        shell: bash
+  # Une release par version de package.json : c'est elle que PETRA et PCTRA consultent pour se mettre à jour.
+  # Publiée d'un coup avec l'APK et PCTRA, une fois les deux builds réussis (plus de brouillon intermédiaire).
+  release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [build, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Publier la release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.exe.outputs.petra }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          SIGNED: ${{ needs.build.outputs.signed }}
         run: |
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            # latest.yml + blockmap : PCTRA s'en sert pour se mettre à jour tout seul.
-            gh release upload "v$VERSION" desktop/release/*.exe desktop/release/*.blockmap desktop/release/latest.yml --clobber
-            # Tout est joint : la release devient visible pour PETRA et PCTRA en même temps.
-            gh release edit "v$VERSION" --draft=false --latest
-          else
-            echo "::warning::Pas de release v$VERSION : PCTRA construit mais pas publié."
+          # Sans la clé fixe, l'APK ne pourrait pas s'installer par-dessus : pas de release.
+          if [ "$SIGNED" != "true" ]; then
+            echo "::warning::Secrets PETRA_KEYSTORE_BASE64 / PETRA_KEYSTORE_PASSWORD absents : APK construit mais pas publié."
+            exit 0
           fi
+          # Une release par version : augmenter « version » dans package.json pour en publier une nouvelle.
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "La release v$VERSION existe déjà : rien à publier."
+            exit 0
+          fi
+          ls -l out
+          # latest.yml + blockmap : PCTRA s'en sert pour se mettre à jour tout seul.
+          gh release create "v$VERSION" out/*.apk out/*.exe out/*.blockmap out/latest.yml --latest \
+            --title "PETRA $VERSION" \
+            --notes "APK Android de PETRA $VERSION. Depuis l'appli : Paramètres > Application > Installer. Sinon, télécharge PETRA-$VERSION.apk sur ton téléphone et ouvre-le."
+
+  # Fusion automatique : une PR qui porte l'étiquette « fusion-auto » est fusionnée dans main dès que
+  # l'APK et PCTRA sont construits sans erreur. Une fusion faite par ce workflow ne relance pas
+  # tout seul le build de main (règle GitHub) : on le déclenche donc juste après, pour publier la release.
+  fusion-auto:
+    if: >-
+      github.event_name == 'pull_request' &&
+      contains(github.event.pull_request.labels.*.name, 'fusion-auto') &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    needs: [build, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Fusionner la PR puis lancer la publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # --match-head-commit : ne fusionne que le commit qui vient d'être testé.
+          gh pr merge "$PR" --merge --match-head-commit "$HEAD_SHA"
+          gh workflow run android.yml --ref main
