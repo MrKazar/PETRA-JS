@@ -1,15 +1,17 @@
 import { SessionBody } from '../ui/SessionBody'
+import { useState } from 'react'
 import { useData } from '../data/store'
 import { useNav } from '../nav'
 import { PHASE_LABEL } from '../data/types'
 import { finisherTypeLabel } from '../data/finishers'
-import { deleteSession } from '../logic/actions'
+import { deleteSession, deleteSoloFinisher } from '../logic/actions'
+import type { Session, SoloFinisher } from '../data/types'
 import { describeSet, statsOf } from '../logic/session'
 import { formatDuration } from '../logic/util'
 import { overloadSuggestions } from '../logic/progress'
 import { OverloadCard } from '../ui/Overload'
 import { AmrapResultCard } from '../ui/Amrap'
-import { Empty, TopBar, confirmAction, pressable } from '../ui/kit'
+import { Empty, Sheet, TopBar, confirmAction, pressable } from '../ui/kit'
 import { IconChevron, IconFlame, IconHistory, IconTrash, IconTrophy } from '../ui/icons'
 import { formatDistance, newMoveRecords, sessionDistance } from '../logic/move'
 import { SessionGains, achievementsOn } from './Achievements'
@@ -17,26 +19,50 @@ import { SessionGains, achievementsOn } from './Achievements'
 const fmtDate = (t: number) => new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 const fmtTime = (t: number) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
+type Entry = { s: Session; f?: undefined } | { f: SoloFinisher & { key: string }; s?: undefined }
+
 export function HistoryScreen() {
   const data = useData()
   const nav = useNav()
+  const [solo, setSolo] = useState<SoloFinisher & { key: string }>()
 
-  const byMonth = new Map<string, typeof data.sessions>()
-  for (const s of data.sessions) {
-    const k = new Date(s.startedAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
-    byMonth.set(k, [...(byMonth.get(k) ?? []), s])
+  // Séances et finishers faits seuls, du plus récent au plus ancien.
+  const entries: Entry[] = [
+    ...data.sessions.map((s): Entry => ({ s })),
+    ...Object.entries(data.soloFinishers ?? {}).map(([key, f]): Entry => ({ f: { ...f, key } })),
+  ].sort((a, b) => (b.s?.startedAt ?? b.f!.startedAt) - (a.s?.startedAt ?? a.f!.startedAt))
+  const byMonth = new Map<string, Entry[]>()
+  for (const e of entries) {
+    const k = new Date(e.s?.startedAt ?? e.f!.startedAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+    byMonth.set(k, [...(byMonth.get(k) ?? []), e])
   }
 
   return (
     <div className="screen">
       <div className="screen-inner">
         <TopBar title="Historique" onBack={nav.pop} />
-        {!data.sessions.length && <Empty icon={<IconHistory />}>Tes séances terminées apparaîtront ici.</Empty>}
+        {!entries.length && <Empty icon={<IconHistory />}>Tes séances terminées apparaîtront ici.</Empty>}
         {[...byMonth].map(([month, list]) => (
           <div key={month} className="stack">
             <div className="section-title" style={{ textTransform: 'uppercase' }}>{month} · {list.length}</div>
             <div className="list">
-              {list.map((s) => {
+              {list.map((e) => {
+                if (e.f) {
+                  const f = e.f
+                  return (
+                    <div key={f.key} className="list-item clickable" {...pressable(() => setSolo(f))}>
+                      <IconFlame style={{ width: 18, color: 'var(--khaki)' }} />
+                      <div className="grow">
+                        <div style={{ fontWeight: 600 }}>{f.name}</div>
+                        <div className="small muted cap">
+                          {new Date(f.startedAt).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })} · Finisher seul · {formatDuration(Math.max(1, Math.round((f.endedAt - f.startedAt) / 1000)))}
+                        </div>
+                      </div>
+                      <IconChevron style={{ width: 18, color: 'var(--faint)' }} />
+                    </div>
+                  )
+                }
+                const s = e.s
                 const st = statsOf(s)
                 return (
                   <div key={s.id} className="list-item clickable" {...pressable(() => nav.push({ name: 'session', id: s.id }))}>
@@ -57,6 +83,29 @@ export function HistoryScreen() {
           </div>
         ))}
       </div>
+      <Sheet open={!!solo} onClose={() => setSolo(undefined)} title={solo?.name}>
+        {solo && (
+          <div className="stack">
+            <div className="small muted cap">{fmtDate(solo.startedAt)} · {fmtTime(solo.startedAt)} · {formatDuration(Math.max(1, Math.round((solo.endedAt - solo.startedAt) / 1000)))}</div>
+            <div className="card accent">
+              <div className="eyebrow">Finisher seul · {finisherTypeLabel(solo.type)}</div>
+              <ol className="finisher-list">
+                {solo.items.map((it, i) => <li key={i}>{it}</li>)}
+              </ol>
+            </div>
+            <button
+              className="btn danger block"
+              onClick={() => {
+                if (!confirmAction(`Supprimer ce finisher de l’historique ?`)) return
+                deleteSoloFinisher(solo.key)
+                setSolo(undefined)
+              }}
+            >
+              <IconTrash /> Supprimer
+            </button>
+          </div>
+        )}
+      </Sheet>
     </div>
   )
 }

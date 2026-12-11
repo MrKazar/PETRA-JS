@@ -28,6 +28,7 @@ const RECORDS = [
   ['routineLog', 'log'],
   ['planOverrides', 'ov'],
   ['defis', 'defi'],
+  ['soloFinishers', 'fin'],
 ] as const
 const FIELDS = ['weekPlan', 'weekPlanB', 'lastFinisher', 'finishers'] as const
 /** Réglages communs aux deux appareils ; les autres (notifications, vibration, écran…) restent propres à chacun. */

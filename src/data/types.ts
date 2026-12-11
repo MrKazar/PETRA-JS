@@ -136,6 +136,12 @@ export interface DoneFinisher {
   items: string[]
 }
 
+/** Finisher fait seul, sans séance autour (1.4.7) : compte pour l'XP et les succès finishers. */
+export interface SoloFinisher extends DoneFinisher {
+  startedAt: number
+  endedAt: number
+}
+
 export type SessionMode = 'libre' | 'focus'
 
 export interface Session {
@@ -361,6 +367,8 @@ export interface AppData {
   sync?: SyncMeta
   /** Défis du jour commencés : date (AAAA-MM-JJ) → défi (1.4.5). */
   defis?: Record<string, DefiDay>
+  /** Finishers faits seuls, hors séance : id → finisher (1.4.7). */
+  soloFinishers?: Record<string, SoloFinisher>
   /** Objectifs de PCTRA (restent sur le PC, ne passent pas par la synchro). */
   goals?: Goal[]
 }
