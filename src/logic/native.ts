@@ -122,6 +122,7 @@ interface RestTimerPlugin {
   scheduleDings(o: { items: { id: number; at: number; sound: DingSound }[]; volume: number }): Promise<void>
   cancelDings(o: { ids: number[] }): Promise<void>
   playDing(o: { sound: DingSound; volume: number }): Promise<void>
+  setCustomSound(o: { data?: string }): Promise<void>
   show(o: { endsAt: number; title: string; body: string }): Promise<void>
   hide(): Promise<void>
   addListener(event: 'action', cb: (e: { kind: 'add' | 'skip' }) => void): Promise<{ remove(): Promise<void> }>
@@ -181,6 +182,23 @@ export async function cancelIntervalDings() {
   const n = intervalDings
   intervalDings = 0
   RestTimer.cancelDings({ ids: Array.from({ length: n }, (_, i) => INTERVAL_DING_BASE + i) }).catch(() => {})
+}
+
+/** Sur Android : les dings peuvent utiliser un son importé du téléphone. */
+export const customDingSupported = android
+
+/** Enregistre un son importé (fichier audio) comme ding ; undefined = retour au son de PETRA. */
+export async function setCustomDing(file?: File): Promise<void> {
+  if (!android) throw new Error('Android uniquement')
+  if (!file) return RestTimer.setCustomSound({})
+  if (file.size > 2_000_000) throw new Error('Fichier trop gros (2 Mo max)')
+  const data = await new Promise<string>((ok, ko) => {
+    const r = new FileReader()
+    r.onload = () => ok(String(r.result).split(',')[1] ?? '')
+    r.onerror = () => ko(r.error)
+    r.readAsDataURL(file)
+  })
+  await RestTimer.setCustomSound({ data })
 }
 
 /** Bouton « Tester » du réglage : joue le double ding tout de suite. */

@@ -231,6 +231,8 @@ export interface Settings {
   notifVibrate: boolean
   /** Volume des dings joués par l'appli sur le volume média (0 = coupé), entendus même en vibreur. Défaut 80. */
   dingVolume?: number
+  /** Nom du son importé du téléphone pour les dings (Android) ; absent = sons de PETRA. */
+  dingCustomName?: string
   /** Rappel quotidien de séance, à l'heure notifDailyTime (HH:MM). */
   notifDaily: boolean
   notifDailyTime: string
