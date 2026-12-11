@@ -387,6 +387,7 @@
         </activity-alias>
         <!-- Boutons « +15 s » et « Passer » de la notification de repos (RestTimerPlugin). -->
         <receiver android:name=".RestActionReceiver" android:exported="false" />
+        <receiver android:name=".DingReceiver" android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

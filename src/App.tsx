@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core'
 import { NavContext, type Nav, type Route, type Tab } from './nav'
 import { getData, useData } from './data/store'
 import { computeReminders } from './logic/reminders'
-import { scheduleReminders, setNotifVibration } from './logic/native'
+import { scheduleReminders, setDingVolume, setNotifVibration } from './logic/native'
 import { dateKey } from './logic/util'
 import { ToastHost, pressable } from './ui/kit'
 import { StorageAlert } from './ui/StorageAlert'
@@ -99,6 +99,7 @@ export default function App() {
   // Rappels (séance du jour, tâches à heure fixe) reprogrammés quand le planning ou les réglages changent.
   const st = data.settings
   setNotifVibration(st.notifVibrate)
+  setDingVolume(st.dingVolume ?? 80)
   const reminderKey = JSON.stringify([st.notifVibrate, st.notifDaily, st.notifDailyTime, st.notifDailyPlannedOnly, st.notifRoutines, st.notifDefi, st.notifDefiTime, st.defi, data.defis?.[dateKey()]?.doneAt, st.abWeeks, st.weekAAnchor, data.routines, data.weekPlan, data.weekPlanB, data.planOverrides, data.programs.map((p) => [p.id, p.name]), data.sessions[0]?.startedAt, dateKey()])
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return

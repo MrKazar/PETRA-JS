@@ -12,7 +12,7 @@ let vibrateNotifs = true
 export function setNotifVibration(on: boolean) {
   vibrateNotifs = on
 }
-type ChannelId = 'repos' | 'rappels' | 'repos_alarme' | 'minuteur_alarme' | 'minuteur_fin_alarme'
+type ChannelId = 'repos' | 'rappels' | 'repos_alarme' | 'minuteur_alarme' | 'minuteur_fin_alarme' | 'fin_silence'
 const channel = (id: ChannelId) => (vibrateNotifs ? id : `${id}_muet`)
 
 const REST_ID = 1001
@@ -119,17 +119,85 @@ export async function cancelRestEnd() {
 
 interface RestTimerPlugin {
   ensureChannels(): Promise<{ channels: Record<string, boolean>; error?: string }>
+  scheduleDings(o: { items: { id: number; at: number; sound: DingSound }[]; volume: number }): Promise<void>
+  cancelDings(o: { ids: number[] }): Promise<void>
+  playDing(o: { sound: DingSound; volume: number }): Promise<void>
   show(o: { endsAt: number; title: string; body: string }): Promise<void>
   hide(): Promise<void>
   addListener(event: 'action', cb: (e: { kind: 'add' | 'skip' }) => void): Promise<{ remove(): Promise<void> }>
 }
 const RestTimer = registerPlugin<RestTimerPlugin>('RestTimer')
 
+export type DingSound = 'ding' | 'double_ding' | 'triple_ding'
+
+/* ---------- Dings joués par l'appli sur le volume média (entendus même en vibreur) ---------- */
+
+let dingVolume = 80
+/** Réglage « Volume des dings » (0 = coupé, 100 = volume média plein). */
+export function setDingVolume(v: number) {
+  dingVolume = Math.max(0, Math.min(100, v))
+}
+/** Sur Android, les dings viennent de l'appli : les notifications restent alors silencieuses. */
+export const dingsByApp = () => android && dingVolume > 0
+
+const REST_DING = 1
+const INTERVAL_DING_BASE = 100
+let intervalDings = 0
+
+export async function scheduleRestDing(at: number) {
+  if (!android) return
+  try {
+    if (dingVolume > 0 && at > Date.now()) await RestTimer.scheduleDings({ items: [{ id: REST_DING, at, sound: 'double_ding' }], volume: dingVolume / 100 })
+    else await RestTimer.cancelDings({ ids: [REST_DING] })
+  } catch {
+    /* ancienne version sans dings natifs */
+  }
+}
+
+export async function cancelRestDing() {
+  if (!android) return
+  RestTimer.cancelDings({ ids: [REST_DING] }).catch(() => {})
+}
+
+/** Un ding à chaque changement d'étape du minuteur, trois à la fin d'un exercice. */
+export async function scheduleIntervalDings(items: { at: number; endsExercise?: boolean }[]) {
+  await cancelIntervalDings()
+  if (!android || dingVolume <= 0) return
+  const future = items.filter((x) => x.at > Date.now() + 500).slice(0, INTERVAL_MAX)
+  if (!future.length) return
+  try {
+    await RestTimer.scheduleDings({
+      items: future.map((x, i) => ({ id: INTERVAL_DING_BASE + i, at: x.at, sound: x.endsExercise ? 'triple_ding' : 'ding' })),
+      volume: dingVolume / 100,
+    })
+    intervalDings = future.length
+  } catch {
+    /* rien */
+  }
+}
+
+export async function cancelIntervalDings() {
+  if (!android || !intervalDings) return
+  const n = intervalDings
+  intervalDings = 0
+  RestTimer.cancelDings({ ids: Array.from({ length: n }, (_, i) => INTERVAL_DING_BASE + i) }).catch(() => {})
+}
+
+/** Bouton « Tester » du réglage : joue le double ding tout de suite. */
+export function testDing(volume = dingVolume) {
+  if (android) RestTimer.playDing({ sound: 'double_ding', volume: volume / 100 }).catch(() => beep(true, 2))
+  else beep(true, 2)
+}
+
 let alarmChannels: Record<string, boolean> | undefined
-/** Canal « alarme » natif s'il existe vraiment ; sinon l'ancien canal (son de notification), pour ne jamais perdre l'alerte. */
-async function soundChannel(id: 'repos_alarme' | 'minuteur_alarme' | 'minuteur_fin_alarme'): Promise<string> {
+/**
+ * Canal de la notification : silencieux quand l'appli joue elle-même le ding, sinon canal « alarme » natif,
+ * et l'ancien canal (son de notification) si le canal voulu n'existe pas, pour ne jamais perdre l'alerte.
+ */
+async function soundChannel(wanted: 'repos_alarme' | 'minuteur_alarme' | 'minuteur_fin_alarme'): Promise<string> {
   const fallback = channel('repos')
   if (!android) return fallback
+  const id: ChannelId = dingsByApp() ? 'fin_silence' : wanted
   try {
     if (!alarmChannels || !Object.values(alarmChannels).every(Boolean)) alarmChannels = (await RestTimer.ensureChannels()).channels
   } catch {
@@ -279,6 +347,8 @@ export async function showOngoing(title: string, body: string) {
 
 export async function hideOngoing() {
   if (!native) return
+  cancelRestDing()
+  cancelIntervalDings()
   try {
     await LocalNotifications.cancel({ notifications: [{ id: ONGOING_ID }, { id: REST_ID }] })
     await cancelIntervals()
