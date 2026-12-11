@@ -383,6 +383,9 @@ describe('progression', () => {
     const mrun = (day: number, sec: number[]) => ({ ...run(day, []), exercises: [{ ...mixed, sets: sec.map((d) => ({ phase: 'serie' as const, durationSec: d, done: true })) }] })
     expect(overloadSuggestion(mixed, [mrun(1, [30, 60]), mrun(2, [30, 60])], 'p')).toMatchObject({ from: 60, to: 65 })
     expect(overloadSuggestion(mixed, [mrun(1, [30, 60]), mrun(2, [30, 45])], 'p')).toBeUndefined()
+    // Mélange temps / répétitions : pas de proposition en temps.
+    const hybrid = { ...plank, sets: [{ phase: 'serie' as const, durationSec: 45, restSec: 30 }, { phase: 'serie' as const, reps: 10, restSec: 30 }] }
+    expect(overloadSuggestion(hybrid, [mrun(1, [45]), mrun(2, [45])].map((r) => ({ ...r, exercises: [{ ...hybrid, sets: [{ phase: 'serie' as const, durationSec: 45, done: true }, { phase: 'serie' as const, reps: 5, done: true }] }] })), 'p')).toBeUndefined()
   })
 })
 

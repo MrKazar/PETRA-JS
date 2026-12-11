@@ -108,7 +108,8 @@ const timedSets = (e: ProgramExercise) => (e.move || e.parts ? [] : e.sets.filte
  */
 export function timeSuggestion(e: ProgramExercise, sessions: Session[], programId: string, streak = OVERLOAD_STREAK): OverloadSuggestion | undefined {
   const planned = timedSets(e)
-  if (!planned.length) return undefined
+  // Seulement les exercices tout en temps : un mélange temps / répétitions reste réglé à la main.
+  if (!planned.length || planned.length !== e.sets.length) return undefined
   const from = Math.max(...planned.map((x) => x.durationSec!))
   const recent = recentRuns(e, sessions, programId, streak)
   if (!recent) return undefined
