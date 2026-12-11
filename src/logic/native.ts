@@ -4,6 +4,7 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 import { KeepAwake } from '@capacitor-community/keep-awake'
 
 const native = Capacitor.isNativePlatform()
+const android = Capacitor.getPlatform() === 'android'
 export const isNative = native
 
 let vibrateNotifs = true
@@ -11,7 +12,8 @@ let vibrateNotifs = true
 export function setNotifVibration(on: boolean) {
   vibrateNotifs = on
 }
-const channel = (id: 'repos' | 'rappels' | 'repos_fin') => (vibrateNotifs ? id : `${id}_muet`)
+type ChannelId = 'repos' | 'rappels' | 'repos_alarme' | 'minuteur_alarme' | 'minuteur_fin_alarme'
+const channel = (id: ChannelId) => (vibrateNotifs ? id : `${id}_muet`)
 
 const REST_ID = 1001
 const ONGOING_ID = 1002
@@ -69,25 +71,6 @@ async function ensureChannels() {
       vibration: false,
       visibility: 1,
     })
-    // Fin du repos : double ding (res/raw/double_ding.wav). Android fige le son d'un canal, d'où un nouveau canal.
-    await LocalNotifications.createChannel({
-      id: 'repos_fin',
-      name: 'Fin du repos (double ding)',
-      description: 'Double ding quand le repos est fini, même hors de l’appli',
-      importance: 5,
-      sound: 'double_ding.wav',
-      vibration: true,
-      visibility: 1,
-    })
-    await LocalNotifications.createChannel({
-      id: 'repos_fin_muet',
-      name: 'Fin du repos (double ding, sans vibration)',
-      description: 'Double ding quand le repos est fini, sans vibrer',
-      importance: 5,
-      sound: 'double_ding.wav',
-      vibration: false,
-      visibility: 1,
-    })
     await LocalNotifications.createChannel({
       id: 'seance',
       name: 'Séance en cours',
@@ -113,7 +96,7 @@ export async function scheduleRestEnd(at: number, body: string) {
           id: REST_ID,
           title: 'Repos terminé',
           body,
-          channelId: channel('repos_fin'),
+          channelId: android ? channel('repos_alarme') : channel('repos'),
           schedule: { at: new Date(at), allowWhileIdle: true },
         },
       ],
@@ -140,7 +123,6 @@ interface RestTimerPlugin {
   addListener(event: 'action', cb: (e: { kind: 'add' | 'skip' }) => void): Promise<{ remove(): Promise<void> }>
 }
 const RestTimer = registerPlugin<RestTimerPlugin>('RestTimer')
-const android = Capacitor.getPlatform() === 'android'
 
 /** Affiche le temps de repos restant dans une notification (il défile tout seul, écran verrouillé). */
 export async function showRestCountdown(endsAt: number, title: string, body: string) {
@@ -172,7 +154,7 @@ const INTERVAL_MAX = 60
 let intervalCount = 0
 
 /** Une notification à chaque changement d'étape du minuteur : il guide aussi écran verrouillé. */
-export async function scheduleIntervals(items: { at: number; title: string; body: string }[]) {
+export async function scheduleIntervals(items: { at: number; title: string; body: string; endsExercise?: boolean }[]) {
   await cancelIntervals()
   const future = items.filter((x) => x.at > Date.now() + 500).slice(0, INTERVAL_MAX)
   if (!future.length || !(await ensurePermission())) return
@@ -183,7 +165,8 @@ export async function scheduleIntervals(items: { at: number; title: string; body
         id: INTERVAL_BASE + i,
         title: x.title,
         body: x.body,
-        channelId: channel('repos'),
+        // Sur Android, canaux « alarme » (natifs) : un ding par étape, trois à la fin d'un exercice.
+        channelId: android ? channel(x.endsExercise ? 'minuteur_fin_alarme' : 'minuteur_alarme') : channel('repos'),
         schedule: { at: new Date(x.at), allowWhileIdle: true },
       })),
     })
