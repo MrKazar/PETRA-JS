@@ -84,6 +84,18 @@ export interface OverloadSuggestion {
   kind?: 'temps'
 }
 
+/** Les `streak` dernières fois où l'exercice a été fait dans ce programme, ou undefined s'il n'y en a pas assez. */
+function recentRuns(e: ProgramExercise, sessions: Session[], programId: string, streak: number): SessionExercise[] | undefined {
+  const key = exerciseKey(e)
+  const recent = [...sessions]
+    .filter((s) => s.programId === programId)
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .map((s) => s.exercises.find((x) => exerciseKey(x) === key))
+    .filter((x): x is SessionExercise => !!x)
+    .slice(0, streak)
+  return recent.length < streak ? undefined : recent
+}
+
 /** Pas par défaut de la progression en temps, en secondes. */
 export const TIME_STEP = 5
 
@@ -98,20 +110,16 @@ export function timeSuggestion(e: ProgramExercise, sessions: Session[], programI
   const planned = timedSets(e)
   if (!planned.length) return undefined
   const from = Math.max(...planned.map((x) => x.durationSec!))
-  const key = exerciseKey(e)
-  const recent = [...sessions]
-    .filter((s) => s.programId === programId)
-    .sort((a, b) => b.startedAt - a.startedAt)
-    .map((s) => s.exercises.find((x) => exerciseKey(x) === key))
-    .filter((x): x is SessionExercise => !!x)
-    .slice(0, streak)
-  if (recent.length < streak) return undefined
+  const recent = recentRuns(e, sessions, programId, streak)
+  if (!recent) return undefined
+  // Chaque série prévue est tenue : comparées de la plus longue à la plus courte (séries de durées différentes).
+  const want = planned.map((x) => x.durationSec!).sort((a, b) => b - a)
   const ok = recent.every((x) => {
-    const done = x.sets.filter((s) => s.done && (s.durationSec ?? 0) > 0)
-    return done.length >= planned.length && done.every((s) => s.durationSec! >= from)
+    const done = x.sets.filter((s) => s.done && (s.durationSec ?? 0) > 0).map((s) => s.durationSec!).sort((a, b) => b - a)
+    return done.length >= want.length && want.every((d, i) => done[i] >= d)
   })
   if (!ok) return undefined
-  const step = e.timeStep && e.timeStep > 0 ? e.timeStep : TIME_STEP
+  const step = e.timeStep && e.timeStep >= 1 ? Math.round(e.timeStep) : TIME_STEP
   return { exerciseId: e.id, name: e.name, from, to: from + step, streak, kind: 'temps' }
 }
 
@@ -136,14 +144,8 @@ function loadSuggestion(e: ProgramExercise, sessions: Session[], programId: stri
   const planned = workSetsOf(e.sets).filter((x) => x.reps != null && x.durationSec == null && x.unit !== 'm' && x.unit !== 'km' && x.unit !== 'A/R')
   if (!planned.length) return undefined
   const target = Math.max(...planned.map((x) => x.reps!))
-  const key = exerciseKey(e)
-  const recent = [...sessions]
-    .filter((s) => s.programId === programId)
-    .sort((a, b) => b.startedAt - a.startedAt)
-    .map((s) => s.exercises.find((x) => exerciseKey(x) === key))
-    .filter((x): x is SessionExercise => !!x)
-    .slice(0, streak)
-  if (recent.length < streak) return undefined
+  const recent = recentRuns(e, sessions, programId, streak)
+  if (!recent) return undefined
   const ok = recent.every((x) => {
     const work = workSetsOf(x.sets).filter((s) => s.done)
     return work.length >= planned.length && work.every((s) => (s.reps ?? 0) >= target && (s.weight ?? 0) >= from)

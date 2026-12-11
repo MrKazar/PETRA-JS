@@ -10,7 +10,10 @@ const kg = (v: number) => `${String(v).replace('.', ',')} kg`
 const STEPS = [1, 2.5, 5, 10]
 
 /** Proposition de surcharge progressive, avec bouton pour l'appliquer au programme. */
-const sec = (v: number) => (v >= 60 && v % 60 === 0 ? `${v / 60} min` : v > 60 ? `${Math.floor(v / 60)} min ${v % 60} s` : `${v} s`)
+const sec = (raw: number) => {
+  const v = Math.round(raw)
+  return (v >= 60 && v % 60 === 0 ? `${v / 60} min` : v > 60 ? `${Math.floor(v / 60)} min ${v % 60} s` : `${v} s`)
+}
 
 /** Pas proposés pour la progression en temps. */
 const TIME_STEPS = [5, 10, 15, 30]
@@ -20,7 +23,8 @@ function TimeCard({ programId, s, showName }: { programId: string; s: OverloadSu
   const [editing, setEditing] = useState(false)
   const [other, setOther] = useState<number>()
   const step = s.to - s.from
-  const pick = (x: number) => {
+  const pick = (raw: number) => {
+    const x = Math.max(1, Math.round(raw))
     setTimeStep(programId, s.exerciseId, x)
     setEditing(false)
     toast(`${s.name} : pas de ${sec(x)} retenu`)

@@ -47,7 +47,7 @@ export function applyOverload(programId: string, s: OverloadSuggestion) {
 export function setTimeStep(programId: string, exerciseId: string, step: number) {
   update((d) => ({
     ...d,
-    programs: d.programs.map((p) => (p.id !== programId ? p : { ...p, exercises: p.exercises.map((e) => (e.id === exerciseId ? { ...e, timeStep: step > 0 ? step : undefined } : e)) })),
+    programs: d.programs.map((p) => (p.id !== programId ? p : { ...p, exercises: p.exercises.map((e) => (e.id === exerciseId ? { ...e, timeStep: step >= 1 ? Math.round(step) : undefined } : e)) })),
   }))
 }
 

@@ -378,6 +378,11 @@ describe('progression', () => {
     expect(sug).toMatchObject({ kind: 'temps', from: 45, to: 50 })
     expect(overloadSuggestion({ ...plank, timeStep: 15 }, [run(1, [45, 45, 45]), run(2, [45, 45, 45])], 'p')).toMatchObject({ to: 60 })
     expect(withTimeIncrease(plank, 45, 50).sets.map((x) => x.durationSec)).toEqual([50, 50, 50])
+    // Séries de durées différentes (30 s puis 60 s) : chacune tenue suffit.
+    const mixed = { ...plank, sets: [30, 60].map((d) => ({ phase: 'serie' as const, durationSec: d, restSec: 30 })) }
+    const mrun = (day: number, sec: number[]) => ({ ...run(day, []), exercises: [{ ...mixed, sets: sec.map((d) => ({ phase: 'serie' as const, durationSec: d, done: true })) }] })
+    expect(overloadSuggestion(mixed, [mrun(1, [30, 60]), mrun(2, [30, 60])], 'p')).toMatchObject({ from: 60, to: 65 })
+    expect(overloadSuggestion(mixed, [mrun(1, [30, 60]), mrun(2, [30, 45])], 'p')).toBeUndefined()
   })
 })
 
