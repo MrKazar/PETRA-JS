@@ -28,15 +28,44 @@ public class DingReceiver extends BroadcastReceiver {
         play(context.getApplicationContext(), intent.getStringExtra(EXTRA_SOUND), intent.getFloatExtra(EXTRA_VOLUME, 0.8f), pending::finish);
     }
 
+    static final String PREFS = "petra_dings";
+    static final String PREF_CUSTOM = "custom";
+    /** Au plus 3 s par coup pour un son importé (le récepteur a ~10 s pour finir). */
+    static final int CUSTOM_MAX_MS = 3000;
+
+    static java.io.File customFile(Context ctx) {
+        return new java.io.File(ctx.getFilesDir(), "ding_perso");
+    }
+
+    static boolean useCustom(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PREF_CUSTOM, false) && customFile(ctx).exists();
+    }
+
+    /** ding = 1 coup, double_ding = 2, triple_ding = 3 : le son importé est rejoué autant de fois. */
+    static int strikes(String sound) {
+        if ("triple_ding".equals(sound)) return 3;
+        if ("double_ding".equals(sound)) return 2;
+        return 1;
+    }
+
     static void play(Context ctx, String sound, float volume, Runnable done) {
         if (sound == null || volume <= 0f) {
             if (done != null) done.run();
             return;
         }
-        int res = ctx.getResources().getIdentifier(sound, "raw", ctx.getPackageName());
-        if (res == 0) {
-            if (done != null) done.run();
-            return;
+        Uri uri;
+        int times;
+        if (useCustom(ctx)) {
+            uri = Uri.fromFile(customFile(ctx));
+            times = strikes(sound);
+        } else {
+            int res = ctx.getResources().getIdentifier(sound, "raw", ctx.getPackageName());
+            if (res == 0) {
+                if (done != null) done.run();
+                return;
+            }
+            uri = Uri.parse("android.resource://" + ctx.getPackageName() + "/" + res);
+            times = 1;
         }
         AudioAttributes attrs = new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -49,26 +78,42 @@ public class DingReceiver extends BroadcastReceiver {
             am.requestAudioFocus(focus);
         }
         final AudioFocusRequest f = focus;
+        Runnable finish = () -> {
+            if (am != null && f != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) am.abandonAudioFocusRequest(f);
+            if (done != null) done.run();
+        };
+        playTimes(ctx, uri, attrs, Math.min(1f, volume), times, times > 1 || useCustom(ctx), finish);
+    }
+
+    private static void playTimes(Context ctx, Uri uri, AudioAttributes attrs, float v, int left, boolean capped, Runnable finish) {
+        if (left <= 0) {
+            finish.run();
+            return;
+        }
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        final boolean[] over = { false };
         try {
             MediaPlayer mp = new MediaPlayer();
             mp.setAudioAttributes(attrs);
-            mp.setDataSource(ctx, Uri.parse("android.resource://" + ctx.getPackageName() + "/" + res));
-            float v = Math.min(1f, volume);
+            mp.setDataSource(ctx, uri);
             mp.setVolume(v, v);
-            mp.setOnCompletionListener((p) -> {
-                p.release();
-                if (am != null && f != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) am.abandonAudioFocusRequest(f);
-                if (done != null) done.run();
-            });
+            Runnable next = () -> {
+                if (over[0]) return;
+                over[0] = true;
+                try { mp.stop(); } catch (Exception ignored) { }
+                mp.release();
+                h.postDelayed(() -> playTimes(ctx, uri, attrs, v, left - 1, capped, finish), left > 1 ? 120 : 0);
+            };
+            mp.setOnCompletionListener((p) -> next.run());
             mp.setOnErrorListener((p, what, extra) -> {
-                p.release();
-                if (done != null) done.run();
+                next.run();
                 return true;
             });
             mp.prepare();
             mp.start();
+            if (capped) h.postDelayed(next, CUSTOM_MAX_MS);
         } catch (Exception e) {
-            if (done != null) done.run();
+            finish.run();
         }
     }
 
