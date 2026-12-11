@@ -394,6 +394,12 @@ export function factsOf(data: AppData, now = Date.now()): Facts {
   f.catalogIds = catalog.size
   f.kinds = kinds.size
   f.zonesWorked = ZONES.filter((z) => zones.has(z)).length
+  // Finishers faits seuls (hors séance) : comptent comme des finishers, pas pour « Jusqu'au bout ».
+  for (const x of Object.values(data.soloFinishers ?? {})) {
+    f.finishers++
+    finTypes.add(x.type)
+    finIds.add(x.id)
+  }
   f.finisherTypes = finTypes.size
   const list = finishersOf(data)
   f.finisherTotal = list.length
@@ -736,6 +742,22 @@ export function gainsOfDefi(data: AppData, day: string): { gains: Gain[]; xp: nu
   const defis = { ...(data.defis ?? {}) }
   delete defis[day]
   const a = evaluate({ ...data, defis })
+  const b = evaluate(data)
+  const had = new Set(reachedKeys(a.list))
+  const gains: Gain[] = []
+  for (const x of b.list) {
+    for (let i = 0; i < x.reached; i++) {
+      if (!had.has(`${x.def.id}:${i}`)) gains.push({ achievement: x, tier: i, metal: x.def.family === 'secrets' ? 'or' : metalOf(i, x.def.tiers.length) })
+    }
+  }
+  return { gains, xp: b.xp - a.xp, before: a.level, after: b.level }
+}
+
+/** Médailles et XP gagnées par un finisher fait seul : comparaison sans / avec. */
+export function gainsOfSolo(data: AppData, key: string): { gains: Gain[]; xp: number; before: Level; after: Level } {
+  const soloFinishers = { ...(data.soloFinishers ?? {}) }
+  delete soloFinishers[key]
+  const a = evaluate({ ...data, soloFinishers })
   const b = evaluate(data)
   const had = new Set(reachedKeys(a.list))
   const gains: Gain[] = []

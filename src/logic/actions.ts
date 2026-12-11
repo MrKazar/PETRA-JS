@@ -1,13 +1,13 @@
 import { writeBackup } from './backup'
 import { autoSync } from './pcsync'
 import { getData, update } from '../data/store'
-import { finishersOf, type Finisher } from '../data/finishers'
+import { finishersOf, formatItem, type Finisher } from '../data/finishers'
 import type { ActiveSession, DefiDay, DoneFinisher, Program, ProgramExercise, Settings, TaskStatus } from '../data/types'
 import { cancelIntervalDings, cancelIntervals, cancelRestDing, cancelRestEnd, scheduleIntervalDings, scheduleRestDing, hideOngoing, hideOngoingOnly, hideRestCountdown, onRestAction, scheduleIntervals, scheduleRestEnd, setKeepAwake, showOngoing, showRestCountdown } from './native'
 import { describeSet, endsExercise as endsExerciseStep, extendRest, finalize, nextPending, startFrom, statsOf, timerSchedule } from './session'
 import { withWorkLoad } from '../data/catalog'
 import { withOverload, type OverloadSuggestion } from './progress'
-import { dateKey, formatDuration } from './util'
+import { dateKey, formatDuration, uid } from './util'
 
 /** Compteurs locaux des succès secrets (appuis sur l'emblème, thèmes essayés, partages). */
 export function bumpFeats(fn: (f: NonNullable<Settings['feats']>) => NonNullable<Settings['feats']>) {
@@ -168,6 +168,30 @@ export function finishSession(finisher?: DoneFinisher): string | undefined {
   void writeBackup()
   autoSync()
   return done.id
+}
+
+/** Les exercices d'un finisher tels qu'ils restent dans l'historique (texte figé). */
+export const doneFinisher = (f: Finisher): DoneFinisher => ({ type: f.type, id: f.id, name: f.name, items: f.items.map(formatItem) })
+
+/** Enregistre un finisher fait seul (hors séance) ; il devient le « dernier tiré » de son type. */
+export function saveSoloFinisher(f: Finisher, startedAt: number, endedAt = Date.now()): string {
+  const key = uid()
+  update((d) => ({
+    ...d,
+    soloFinishers: { ...(d.soloFinishers ?? {}), [key]: { ...doneFinisher(f), startedAt, endedAt } },
+    lastFinisher: { ...d.lastFinisher, [f.type]: f.id },
+  }))
+  void writeBackup()
+  autoSync()
+  return key
+}
+
+export function deleteSoloFinisher(key: string) {
+  update((d) => {
+    const rest = { ...(d.soloFinishers ?? {}) }
+    delete rest[key]
+    return { ...d, soloFinishers: rest }
+  })
 }
 
 export function abandonSession() {

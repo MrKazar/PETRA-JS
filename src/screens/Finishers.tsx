@@ -1,13 +1,17 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ScanSheet, ShareSheet } from '../ui/Share'
 import { shareFinisher } from '../logic/share'
 import { useData } from '../data/store'
 import type { FinisherType } from '../data/types'
 import { DEFAULT_FINISHERS, FINISHER_EXERCISES, FINISHER_TYPES, FINISHER_ZONE, drawFinisher, itemFromCatalog, finisherTypeLabel, finishersOf, formatItem, type Finisher, type FinisherItem } from '../data/finishers'
-import { deleteFinisher, resetFinishers, saveFinisher, saveSettings } from '../logic/actions'
+import { deleteFinisher, resetFinishers, saveFinisher, saveSettings, saveSoloFinisher } from '../logic/actions'
+import { gainsOfSolo, tierLabel } from '../logic/achievements'
+import { FinisherRun } from '../ui/FinisherRun'
+import { LevelBadge, Medal } from '../ui/Medal'
+import { achievementsOn } from './Achievements'
 import { uid } from '../logic/util'
 import { Header, NumInput, SectionTitle, Sheet, Toggle, confirmAction, toast } from '../ui/kit'
-import { IconQr, IconCopy, IconDown, IconFlame, IconPlus, IconSearch, IconTrash, IconUp, IconX } from '../ui/icons'
+import { IconQr, IconCheck, IconCopy, IconDown, IconFlame, IconPlay, IconPlus, IconSearch, IconTrash, IconUp, IconX } from '../ui/icons'
 import { CatalogBrowse, CatalogFilters, CatalogResults, useCatalogSearch } from '../ui/ExercisePicker'
 
 export function FinishersScreen() {
@@ -16,9 +20,17 @@ export function FinishersScreen() {
   const [preview, setPreview] = useState<Finisher>()
   const [editing, setEditing] = useState<Finisher>()
   const [scanning, setScanning] = useState(false)
-  const done = data.sessions.filter((s) => s.finisher)
+  /** Finisher lancé seul, hors séance, et heure de départ. */
+  const [running, setRunning] = useState<{ f: Finisher; at: number }>()
+  const [doneKey, setDoneKey] = useState<string>()
+  const done = [...data.sessions.flatMap((s) => (s.finisher ? [s.finisher] : [])), ...Object.values(data.soloFinishers ?? {})]
   const countById = new Map<string, number>()
-  for (const s of done) countById.set(s.finisher!.id, (countById.get(s.finisher!.id) ?? 0) + 1)
+  for (const x of done) countById.set(x.id, (countById.get(x.id) ?? 0) + 1)
+  const run = (f: Finisher) => {
+    setPreview(undefined)
+    setEditing(undefined)
+    setRunning({ f, at: Date.now() })
+  }
 
   const draw = (type: FinisherType) => setPreview(drawFinisher(type, preview?.type === type ? preview.id : data.lastFinisher[type], finishers))
   const create = (type: FinisherType) => {
@@ -29,7 +41,17 @@ export function FinishersScreen() {
   return (
     <div className="screen">
       <div className="screen-inner">
-        <Header title="Finishers" sub="Mini-séance à la fin : un seul tour, à fond" />
+        <Header title="Finishers" sub="Mini-séance à la fin, ou seule : un seul tour, à fond" />
+
+        <div className="card accent stack" style={{ gap: 8 }}>
+          <div className="row">
+            <IconFlame style={{ width: 22, color: 'var(--khaki)' }} />
+            <div className="grow">
+              <div style={{ fontWeight: 600 }}>Faire un finisher maintenant</div>
+              <div className="small muted">Sans séance : touche « Tirer » sur un type, ou ouvre un finisher et lance-le. Il compte pour l’XP et les succès.</div>
+            </div>
+          </div>
+        </div>
 
         <div className="card stack">
           <div className="row">
@@ -99,13 +121,29 @@ export function FinishersScreen() {
                 {preview.items.map((it, i) => <li key={i}>{formatItem(it)}</li>)}
               </ol>
             </div>
-            <div className="small muted">Aperçu : le tirage qui compte se fait quand tu termines une séance.</div>
+            <button className="btn primary block big" onClick={() => run(preview)}><IconPlay /> Lancer maintenant</button>
             <button className="btn block" onClick={() => draw(preview.type)}>Retirer au sort</button>
+            <div className="small muted">Fait seul, hors séance : il compte pour l’XP, les succès et l’historique.</div>
           </div>
         )}
       </Sheet>
 
       {scanning && <ScanSheet onClose={() => setScanning(false)} />}
+      {running && (
+        <FinisherRun
+          finisher={running.f}
+          anim={data.settings.anim3d !== false}
+          doneLabel="Fini, enregistrer"
+          stopLabel="Arrêter"
+          onStop={() => setRunning(undefined)}
+          onDone={() => {
+            const key = saveSoloFinisher(running.f, running.at)
+            setRunning(undefined)
+            setDoneKey(key)
+          }}
+        />
+      )}
+      {doneKey && <SoloDone dataKey={doneKey} onClose={() => setDoneKey(undefined)} />}
       {editing && (
         <FinisherEditor
           key={editing.id}
@@ -113,6 +151,7 @@ export function FinishersScreen() {
           isNew={!finishers.some((f) => f.id === editing.id)}
           onClose={() => setEditing(undefined)}
           onDuplicate={(f) => setEditing({ ...f, id: uid(), name: `${f.name} (copie)` })}
+          onRun={run}
         />
       )}
     </div>
@@ -125,7 +164,7 @@ const KINDS: { kind: FinisherItem['kind']; label: string }[] = [
   { kind: 'echec', label: 'échec' },
 ]
 
-function FinisherEditor({ initial, isNew, onClose, onDuplicate }: { initial: Finisher; isNew: boolean; onClose: () => void; onDuplicate: (f: Finisher) => void }) {
+function FinisherEditor({ initial, isNew, onClose, onDuplicate, onRun }: { initial: Finisher; isNew: boolean; onClose: () => void; onDuplicate: (f: Finisher) => void; onRun: (f: Finisher) => void }) {
   const [f, setF] = useState<Finisher>(initial)
   const [picking, setPicking] = useState(initial.items.length === 0)
   const [sharing, setSharing] = useState(false)
@@ -138,10 +177,17 @@ function FinisherEditor({ initial, isNew, onClose, onDuplicate }: { initial: Fin
   }
   const add = (it: FinisherItem) => setF({ ...f, items: [...f.items, { ...it }] })
   const valid = f.name.trim() && f.items.length > 0 && f.items.every((it) => it.name.trim())
+  const clean = (): Finisher => ({ ...f, name: f.name.trim(), items: f.items.map((it) => ({ ...it, name: it.name.trim(), value: it.kind === 'echec' ? undefined : it.value ?? 10 })) })
   const save = () => {
-    saveFinisher({ ...f, name: f.name.trim(), items: f.items.map((it) => ({ ...it, name: it.name.trim(), value: it.kind === 'echec' ? undefined : it.value ?? 10 })) })
+    saveFinisher(clean())
     toast(isNew ? 'Finisher ajouté' : 'Finisher enregistré')
     onClose()
+  }
+  /** Lance le finisher tel qu'il est à l'écran (les modifications sont enregistrées d'abord). */
+  const launch = () => {
+    const c = clean()
+    if (isNew || JSON.stringify(c) !== JSON.stringify(initial)) saveFinisher(c)
+    onRun(c)
   }
 
   return (
@@ -202,6 +248,7 @@ function FinisherEditor({ initial, isNew, onClose, onDuplicate }: { initial: Fin
         )}
 
         <button className="btn primary block" disabled={!valid} onClick={save}>Enregistrer</button>
+        <button className="btn block" disabled={!valid} onClick={launch}><IconPlay /> Lancer maintenant</button>
         {!isNew && (
           <div className="row">
             <button className="btn grow" onClick={() => setSharing(true)}><IconQr /> Partager</button>
@@ -259,6 +306,45 @@ function CatalogPick({ type, onClose, onPick }: { type: FinisherType; onClose: (
         <CatalogBrowse {...search} />
         <CatalogResults search={search} onOpen={(e) => onPick(itemFromCatalog(e))} limit={150} />
         {!search.browsing && !search.results.length && !search.secondary.length && <div className="muted center small">Aucun exercice avec ce filtre.</div>}
+      </div>
+    </Sheet>
+  )
+}
+
+/** Finisher fait seul : XP, temps et médailles gagnées. */
+function SoloDone({ dataKey, onClose }: { dataKey: string; onClose: () => void }) {
+  const data = useData()
+  const x = data.soloFinishers?.[dataKey]
+  const g = useMemo(() => gainsOfSolo(data, dataKey), [data, dataKey])
+  if (!x) return null
+  const sec = Math.max(1, Math.round((x.endedAt - x.startedAt) / 1000))
+  const time = sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)} min ${String(sec % 60).padStart(2, '0')}`
+  const medals = achievementsOn(data)
+  return (
+    <Sheet open onClose={onClose} title="Finisher terminé !">
+      <div className="stack">
+        <div className="defi-result">
+          <div className="small muted">{x.name} · {finisherTypeLabel(x.type)}</div>
+          {medals && g.xp > 0 && <div className="defi-score">+{g.xp} XP</div>}
+          <div className="row" style={{ justifyContent: 'center', gap: 6, marginTop: 4 }}>
+            <span className="badge green">{time}</span>
+          </div>
+        </div>
+        {medals && g.after.level > g.before.level && (
+          <div className="list-item"><LevelBadge level={g.after.level} size={44} /><div className="grow"><div style={{ fontWeight: 600 }}>Niveau {g.after.level} atteint</div><div className="small muted">{g.after.title}</div></div></div>
+        )}
+        {medals && g.gains.length > 0 && (
+          <div className="list">
+            {g.gains.map((m) => (
+              <div key={`${m.achievement.def.id}:${m.tier}`} className="list-item">
+                <Medal metal={m.metal} icon={m.achievement.def.icon} size={44} label={m.achievement.def.name} secretId={m.achievement.def.family === 'secrets' ? m.achievement.def.id : undefined} />
+                <div className="grow"><div style={{ fontWeight: 600 }}>{m.achievement.def.name}</div><div className="small muted">{m.achievement.def.family === 'secrets' ? 'Succès secret' : tierLabel(m.achievement.def, m.achievement.def.tiers[m.tier])}</div></div>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="small muted" style={{ textAlign: 'center' }}>Retrouve-le dans l’historique.</div>
+        <button className="btn primary block big" onClick={onClose}><IconCheck /> Terminer</button>
       </div>
     </Sheet>
   )
