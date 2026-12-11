@@ -14,6 +14,7 @@ import { DEFI_LABEL, DEFI_LEVELS } from '../logic/defi'
 import { Header, LogoFull, TopBar, imgUrl, NumInput, SectionTitle, Sheet, Toggle, confirmAction, toast, pressable } from '../ui/kit'
 import { IconBell, IconBook, IconQr, IconCheckList, IconChevron, IconClock, IconHistory, IconTrophy, IconUser, IconMonitor, IconDumbbell } from '../ui/icons'
 import { syncNow, unpair } from '../logic/pcsync'
+import { setDingVolume, testDing } from '../logic/native'
 import { Kranos } from '../ui/Kranos'
 import { replayTour } from '../ui/Guide'
 import { EquipmentSection, equipmentSummary } from './Equipment'
@@ -457,6 +458,36 @@ function NotifRow({ title, sub, on, onChange }: { title: string; sub: string; on
   )
 }
 
+/** Volume des dings (fin du repos, minuteur) : joués par l'appli sur le volume média, entendus même en vibreur. */
+function DingVolumeRow() {
+  const v = useData().settings.dingVolume ?? 80
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <div className="row">
+        <div className="grow">
+          <div style={{ fontWeight: 600 }}>Volume des dings</div>
+          <div className="small muted">Fin de la pause (2 dings), étapes du minuteur (1), fin d’exercice (3). Sur le volume média, même en vibreur. {v === 0 ? 'Coupé.' : `${v} %`}</div>
+        </div>
+        <button className="btn" onClick={() => testDing(v)} disabled={v === 0}>Tester</button>
+      </div>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={10}
+        value={v}
+        aria-label="Volume des dings"
+        style={{ width: '100%', accentColor: 'var(--khaki)' }}
+        onChange={(e) => {
+          const n = Number(e.target.value)
+          setDingVolume(n)
+          saveSettings({ dingVolume: n })
+        }}
+      />
+    </div>
+  )
+}
+
 function NotificationsSection() {
   const s = useData().settings
   return (
@@ -466,6 +497,7 @@ function NotificationsSection() {
       </div>
       <SectionTitle>Pendant la séance</SectionTitle>
       <div className="card stack">
+        <DingVolumeRow />
         <NotifRow title="Repos" sub="Compte à rebours sur l’écran verrouillé (+15 s, Passer) et alerte quand la pause est finie" on={s.notifRestEnd} onChange={(v) => saveSettings({ notifRestEnd: v })} />
         <NotifRow title="Étapes du minuteur" sub="Travail / repos annoncés, même écran verrouillé" on={s.notifIntervals} onChange={(v) => saveSettings({ notifIntervals: v })} />
         <NotifRow title="Séance en cours" sub="Notification permanente avec la série suivante" on={s.notifOngoing} onChange={(v) => saveSettings({ notifOngoing: v })} />

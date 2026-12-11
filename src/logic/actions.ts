@@ -3,7 +3,7 @@ import { autoSync } from './pcsync'
 import { getData, update } from '../data/store'
 import { finishersOf, type Finisher } from '../data/finishers'
 import type { ActiveSession, DefiDay, DoneFinisher, Program, ProgramExercise, Settings, TaskStatus } from '../data/types'
-import { cancelIntervals, cancelRestEnd, hideOngoing, hideOngoingOnly, hideRestCountdown, onRestAction, scheduleIntervals, scheduleRestEnd, setKeepAwake, showOngoing, showRestCountdown } from './native'
+import { cancelIntervalDings, cancelIntervals, cancelRestDing, cancelRestEnd, scheduleIntervalDings, scheduleRestDing, hideOngoing, hideOngoingOnly, hideRestCountdown, onRestAction, scheduleIntervals, scheduleRestEnd, setKeepAwake, showOngoing, showRestCountdown } from './native'
 import { describeSet, endsExercise as endsExerciseStep, extendRest, finalize, nextPending, startFrom, statsOf, timerSchedule } from './session'
 import { withWorkLoad } from '../data/catalog'
 import { withOverload, type OverloadSuggestion } from './progress'
@@ -97,6 +97,9 @@ export function setActive(next: ActiveSession, prev?: ActiveSession) {
   update((d) => ({ ...d, active: next }))
   const restChanged = prev?.rest?.endsAt !== next.rest?.endsAt
   if (restChanged) {
+    // Le double ding de fin de repos ne dépend pas des notifications (volume réglable, 0 = coupé).
+    if (next.rest && next.rest.endsAt > Date.now()) scheduleRestDing(next.rest.endsAt)
+    else cancelRestDing()
     if (next.rest && next.rest.endsAt > Date.now() && getData().settings.notifRestEnd) {
       const up = nextPending(next)
       const upNext = up ? `À toi : ${up.exercise.name} · ${describeSet(up.exercise.sets[up.index], up.exercise.parCote, up.exercise.move)}` : 'Série suivante !'
@@ -111,6 +114,12 @@ export function setActive(next: ActiveSession, prev?: ActiveSession) {
   const t = next.timer
   const p = prev?.timer
   if (t?.startedAt !== p?.startedAt || t?.pausedMs !== p?.pausedMs || t?.pausedAt !== p?.pausedAt) {
+    if (t && !t.pausedAt)
+      scheduleIntervalDings(
+        timerSchedule(t).slice(1).map(({ at, i }) => ({ at, endsExercise: endsExerciseStep(t.steps, i - 1) }))
+          .concat([{ at: timerSchedule(t).at(-1)!.at + t.steps.at(-1)!.sec * 1000, endsExercise: endsExerciseStep(t.steps, t.steps.length - 1) }]),
+      )
+    else cancelIntervalDings()
     if (t && !t.pausedAt && getData().settings.notifIntervals) {
       scheduleIntervals(
         timerSchedule(t).slice(1).map(({ at, step, i }) => {

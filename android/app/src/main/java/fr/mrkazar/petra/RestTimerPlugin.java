@@ -10,6 +10,7 @@ import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -34,7 +35,11 @@ public class RestTimerPlugin extends Plugin {
     public void load() {
         instance = this;
         createChannel(getContext());
-        createEndChannels(getContext());
+        try {
+            createEndChannels(getContext());
+        } catch (Exception ignored) {
+            // réessayé par ensureChannels() avant chaque programmation
+        }
     }
 
     static void createChannel(Context ctx) {
@@ -69,6 +74,18 @@ public class RestTimerPlugin extends Plugin {
             { "minuteur_alarme", "Minuteur : changement d’étape (ding)", "ding" },
             { "minuteur_fin_alarme", "Minuteur : fin d’un exercice (triple ding)", "triple_ding" },
         };
+        // Fin du repos / étapes sans son : le ding est joué par DingReceiver sur le volume média.
+        for (boolean vibrate : new boolean[] { true, false }) {
+            String id = vibrate ? "fin_silence" : "fin_silence_muet";
+            if (nm.getNotificationChannel(id) != null) continue;
+            NotificationChannel ch = new NotificationChannel(id, vibrate ? "Fin du repos et minuteur" : "Fin du repos et minuteur sans vibration", NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("Alerte visuelle ; le ding est joué par PETRA sur le volume média");
+            ch.setSound(null, null);
+            ch.enableVibration(vibrate);
+            if (vibrate) ch.setVibrationPattern(new long[] { 0, 250, 150, 250 });
+            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(ch);
+        }
         for (String[] d : defs) {
             Uri sound = Uri.parse("android.resource://" + ctx.getPackageName() + "/raw/" + d[2]);
             for (boolean vibrate : new boolean[] { true, false }) {
@@ -83,6 +100,58 @@ public class RestTimerPlugin extends Plugin {
                 nm.createNotificationChannel(ch);
             }
         }
+    }
+
+    /** Recrée au besoin les canaux sonores et dit lesquels existent vraiment (sinon Android jette la notification). */
+    @PluginMethod
+    public void ensureChannels(PluginCall call) {
+        JSObject out = new JSObject();
+        try {
+            createEndChannels(getContext());
+        } catch (Exception e) {
+            out.put("error", String.valueOf(e));
+        }
+        NotificationManager nm = getContext().getSystemService(NotificationManager.class);
+        JSObject ok = new JSObject();
+        String[] ids = { "fin_silence", "fin_silence_muet", "repos_alarme", "repos_alarme_muet", "minuteur_alarme", "minuteur_alarme_muet", "minuteur_fin_alarme", "minuteur_fin_alarme_muet" };
+        for (String id : ids) ok.put(id, Build.VERSION.SDK_INT < Build.VERSION_CODES.O || (nm != null && nm.getNotificationChannel(id) != null));
+        out.put("channels", ok);
+        call.resolve(out);
+    }
+
+    /** Programme des dings : items [{ id, at, sound }], volume 0..1. */
+    @PluginMethod
+    public void scheduleDings(PluginCall call) {
+        JSArray items = call.getArray("items");
+        Double vol = call.getDouble("volume");
+        float volume = vol == null ? 0.8f : vol.floatValue();
+        try {
+            for (int k = 0; items != null && k < items.length(); k++) {
+                org.json.JSONObject o = items.getJSONObject(k);
+                DingReceiver.schedule(getContext(), o.getInt("id"), o.getLong("at"), o.getString("sound"), volume);
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e));
+        }
+    }
+
+    @PluginMethod
+    public void cancelDings(PluginCall call) {
+        JSArray ids = call.getArray("ids");
+        try {
+            for (int k = 0; ids != null && k < ids.length(); k++) DingReceiver.cancel(getContext(), ids.getInt(k));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e));
+        }
+    }
+
+    @PluginMethod
+    public void playDing(PluginCall call) {
+        Double vol = call.getDouble("volume");
+        DingReceiver.play(getContext().getApplicationContext(), call.getString("sound"), vol == null ? 0.8f : vol.floatValue(), null);
+        call.resolve();
     }
 
     private PendingIntent action(Context ctx, String kind, int code) {

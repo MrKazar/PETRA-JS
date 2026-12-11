@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { IntervalTimer } from '../data/types'
 import { endsExercise, timerPosition } from '../logic/session'
-import { beep, buzzStep } from '../logic/native'
+import { beep, buzzStep, dingsByApp } from '../logic/native'
 import { formatClock, formatDuration } from '../logic/util'
 import { IconSkip, IconX } from './icons'
 
@@ -45,7 +45,8 @@ export function IntervalTimerView({
     last.current = { index: pos.index, secs }
     if (paused) return
     if (pos.index !== prev.index) {
-      if (sound) beep(true, pos.index > prev.index && endsExercise(timer.steps, pos.index - 1) ? 3 : 1)
+      // Sur Android, le ding du changement d'étape est joué par l'appli (volume média), même au premier plan.
+      if (sound && !dingsByApp()) beep(true, pos.index > prev.index && endsExercise(timer.steps, pos.index - 1) ? 3 : 1)
       if (vibrate) buzzStep()
     } else if (secs !== prev.secs && secs <= 3 && secs >= 1) {
       if (sound) beep()
