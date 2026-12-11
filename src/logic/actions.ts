@@ -4,7 +4,7 @@ import { getData, update } from '../data/store'
 import { finishersOf, type Finisher } from '../data/finishers'
 import type { ActiveSession, DefiDay, DoneFinisher, Program, ProgramExercise, Settings, TaskStatus } from '../data/types'
 import { cancelIntervals, cancelRestEnd, hideOngoing, hideOngoingOnly, hideRestCountdown, onRestAction, scheduleIntervals, scheduleRestEnd, setKeepAwake, showOngoing, showRestCountdown } from './native'
-import { describeSet, extendRest, finalize, nextPending, startFrom, statsOf, timerSchedule } from './session'
+import { describeSet, endsExercise as endsExerciseStep, extendRest, finalize, nextPending, startFrom, statsOf, timerSchedule } from './session'
 import { withWorkLoad } from '../data/catalog'
 import { withOverload, type OverloadSuggestion } from './progress'
 import { dateKey, formatDuration } from './util'
@@ -115,9 +115,11 @@ export function setActive(next: ActiveSession, prev?: ActiveSession) {
       scheduleIntervals(
         timerSchedule(t).slice(1).map(({ at, step, i }) => {
           const after = t.steps[i + 1]
-          if (step.kind === 'work') return { at, title: `GO · ${step.name}`, body: `${formatDuration(step.sec)} de travail${after?.kind === 'rest' ? `, puis ${formatDuration(after.sec)} de repos` : ''}` }
-          return { at, title: `Repos · ${formatDuration(step.sec)}`, body: `Ensuite : ${step.name}` }
-        }).concat([{ at: timerSchedule(t).at(-1)!.at + t.steps.at(-1)!.sec * 1000, title: 'Minuteur terminé', body: 'Bien joué !' }]),
+          // Le changement d'étape qui suit la dernière série d'un exercice sonne trois fois.
+          const endsExercise = endsExerciseStep(t.steps, i - 1)
+          if (step.kind === 'work') return { at, endsExercise, title: `GO · ${step.name}`, body: `${formatDuration(step.sec)} de travail${after?.kind === 'rest' ? `, puis ${formatDuration(after.sec)} de repos` : ''}` }
+          return { at, endsExercise, title: `Repos · ${formatDuration(step.sec)}`, body: `Ensuite : ${step.name}` }
+        }).concat([{ at: timerSchedule(t).at(-1)!.at + t.steps.at(-1)!.sec * 1000, endsExercise: endsExerciseStep(t.steps, t.steps.length - 1), title: 'Minuteur terminé', body: 'Bien joué !' }]),
       )
     } else cancelIntervals()
   }

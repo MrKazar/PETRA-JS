@@ -6,6 +6,8 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioAttributes;
+import android.net.Uri;
 import android.os.Build;
 
 import com.getcapacitor.JSObject;
@@ -32,6 +34,7 @@ public class RestTimerPlugin extends Plugin {
     public void load() {
         instance = this;
         createChannel(getContext());
+        createEndChannels(getContext());
     }
 
     static void createChannel(Context ctx) {
@@ -45,6 +48,41 @@ public class RestTimerPlugin extends Plugin {
         ch.setShowBadge(false);
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(ch);
+    }
+
+    /**
+     * Canaux sonores joués sur le flux ALARME : ils sonnent fort même pendant une vidéo (YouTube…)
+     * ou quand le volume des notifications est bas. Le plugin LocalNotifications impose le flux
+     * notification, d'où ces canaux créés ici. Android fige un canal : changer le son = nouvel id.
+     */
+    static void createEndChannels(Context ctx) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        AudioAttributes attrs = new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build();
+        // id, nom, son (res/raw)
+        String[][] defs = {
+            { "repos_alarme", "Fin du repos (double ding)", "double_ding" },
+            { "minuteur_alarme", "Minuteur : changement d’étape (ding)", "ding" },
+            { "minuteur_fin_alarme", "Minuteur : fin d’un exercice (triple ding)", "triple_ding" },
+        };
+        for (String[] d : defs) {
+            Uri sound = Uri.parse("android.resource://" + ctx.getPackageName() + "/raw/" + d[2]);
+            for (boolean vibrate : new boolean[] { true, false }) {
+                String id = vibrate ? d[0] : d[0] + "_muet";
+                if (nm.getNotificationChannel(id) != null) continue;
+                NotificationChannel ch = new NotificationChannel(id, vibrate ? d[1] : d[1] + " sans vibration", NotificationManager.IMPORTANCE_HIGH);
+                ch.setDescription("Sonne fort même hors de l’appli, pendant une vidéo ou de la musique");
+                ch.setSound(sound, attrs);
+                ch.enableVibration(vibrate);
+                if (vibrate) ch.setVibrationPattern(new long[] { 0, 250, 150, 250 });
+                ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                nm.createNotificationChannel(ch);
+            }
+        }
     }
 
     private PendingIntent action(Context ctx, String kind, int code) {
