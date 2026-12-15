@@ -128,7 +128,7 @@ interface RestTimerPlugin {
 }
 const RestTimer = registerPlugin<RestTimerPlugin>('RestTimer')
 
-export type DingSound = 'ding' | 'double_ding' | 'triple_ding'
+export type DingSound = 'ding' | 'double_ding' | 'triple_ding' | 'dong_grave'
 
 /* ---------- Dings joués par l'appli sur le volume média (entendus même en vibreur) ---------- */
 
@@ -141,14 +141,22 @@ export function setDingVolume(v: number) {
 export const dingsByApp = () => android && dingVolume > 0
 
 const REST_DING = 1
+const REST_WARN_DING = 2
+/** Dong grave quand il reste ce temps de repos : se remettre en position. */
+export const REST_WARN_MS = 10_000
 const INTERVAL_DING_BASE = 100
 let intervalDings = 0
 
 export async function scheduleRestDing(at: number) {
   if (!android) return
   try {
-    if (dingVolume > 0 && at > Date.now()) await RestTimer.scheduleDings({ items: [{ id: REST_DING, at, sound: 'double_ding' }], volume: dingVolume / 100 })
-    else await RestTimer.cancelDings({ ids: [REST_DING] })
+    await RestTimer.cancelDings({ ids: [REST_DING, REST_WARN_DING] })
+    if (dingVolume > 0 && at > Date.now()) {
+      const items: { id: number; at: number; sound: DingSound }[] = [{ id: REST_DING, at, sound: 'double_ding' }]
+      // Le dong grave seulement s'il reste plus de 10 s (+ marge) au moment de programmer.
+      if (at - REST_WARN_MS > Date.now() + 500) items.push({ id: REST_WARN_DING, at: at - REST_WARN_MS, sound: 'dong_grave' })
+      await RestTimer.scheduleDings({ items, volume: dingVolume / 100 })
+    }
   } catch {
     /* ancienne version sans dings natifs */
   }
@@ -156,7 +164,7 @@ export async function scheduleRestDing(at: number) {
 
 export async function cancelRestDing() {
   if (!android) return
-  RestTimer.cancelDings({ ids: [REST_DING] }).catch(() => {})
+  RestTimer.cancelDings({ ids: [REST_DING, REST_WARN_DING] }).catch(() => {})
 }
 
 /** Un ding à chaque changement d'étape du minuteur, trois à la fin d'un exercice. */
@@ -274,6 +282,27 @@ export async function cancelIntervals() {
 }
 
 let audio: AudioContext | undefined
+/** Dong grave (cloche basse) : il reste 10 s de repos. */
+export function dong() {
+  try {
+    audio ??= new AudioContext()
+    if (audio.state === 'suspended') void audio.resume()
+    const t = audio.currentTime
+    for (const [ratio, amp, dur] of [[1, 0.5, 1.4], [2, 0.25, 0.8], [3, 0.12, 0.5]]) {
+      const o = audio.createOscillator()
+      const g = audio.createGain()
+      o.frequency.value = 330 * ratio
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(amp, t + 0.005)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      o.connect(g).connect(audio.destination)
+      o.start(t)
+      o.stop(t + dur + 0.02)
+    }
+  } catch {
+    /* pas de son */
+  }
+}
 /** Bip court (décompte) ou long (changement d'étape), comme une appli HIIT. */
 export function beep(long = false, times = 1) {
   try {

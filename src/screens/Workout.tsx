@@ -10,7 +10,7 @@ import { groupLabel, isCardio, setLabels } from '../data/catalog'
 import { FINISHER_TYPES, drawFinisher, finishersOf, formatItem, type Finisher } from '../data/finishers'
 import { abandonSession, finishSession, setActive } from '../logic/actions'
 import { PREP_SEC, addSet, isFocus, startTimerFor, buildIntervals, completeSet, extendRest, lastTime, matchingSet, moveLater, nextPending, replaceExercise, shortenRest, patchSet, pauseTimer, removeSet, repCircuit, resumeTimer, skipStep, startRest, startTimer, statsOf, syncTimer, toSessionExercise, toTimed } from '../logic/session'
-import { beep, buzzRestOver, isNative, tap } from '../logic/native'
+import { beep, buzzRestOver, dong, isNative, REST_WARN_MS, tap } from '../logic/native'
 import { formatClock, formatDuration } from '../logic/util'
 import { IntervalTimerView } from '../ui/IntervalTimer'
 import { SupersetEditor } from '../ui/SupersetEditor'
@@ -504,6 +504,16 @@ function RestPanel({ anim, next, rest, now, onAdd, onLess, onSkip }: { anim: boo
   const total = (rest.endsAt - rest.startedAt) / 1000
   const over = left <= 0
   const buzzed = useRef<number | null>(null)
+  const warned = useRef<number | null>(null)
+  const warnAt = REST_WARN_MS / 1000
+  const warnNow = left <= warnAt && left > warnAt - 2 && total > warnAt + 0.5
+  // Dong grave à 10 s de la fin : se mettre en position (sur téléphone, il est joué par l'appli native).
+  useEffect(() => {
+    if (warnNow && warned.current !== rest.endsAt) {
+      warned.current = rest.endsAt
+      if (!isNative && getData().settings.timerSound) dong()
+    }
+  }, [warnNow, rest.endsAt])
   useEffect(() => {
     if (over && buzzed.current !== rest.endsAt) {
       buzzed.current = rest.endsAt
