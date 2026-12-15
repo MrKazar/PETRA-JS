@@ -6,7 +6,7 @@ import type { ActiveSession, DefiDay, DoneFinisher, Program, ProgramExercise, Se
 import { cancelIntervalDings, cancelIntervals, cancelRestDing, cancelRestEnd, scheduleIntervalDings, scheduleRestDing, hideOngoing, hideOngoingOnly, hideRestCountdown, onRestAction, scheduleIntervals, scheduleRestEnd, setKeepAwake, showOngoing, showRestCountdown } from './native'
 import { describeSet, endsExercise as endsExerciseStep, extendRest, finalize, nextPending, startFrom, statsOf, timerSchedule } from './session'
 import { withWorkLoad } from '../data/catalog'
-import { withOverload, type OverloadSuggestion } from './progress'
+import { keepProgramWeights, withOverload, type OverloadSuggestion } from './progress'
 import { dateKey, formatDuration, uid } from './util'
 
 /** Compteurs locaux des succès secrets (appuis sur l'emblème, thèmes essayés, partages). */
@@ -161,6 +161,12 @@ export function finishSession(finisher?: DoneFinisher): string | undefined {
     ...x,
     active: undefined,
     sessions: [done, ...x.sessions],
+    // Charges changées pendant la séance : reprises par le programme pour la prochaine fois.
+    programs: done.programId ? x.programs.map((p) => {
+      if (p.id !== done.programId) return p
+      const exercises = keepProgramWeights(p.exercises, done)
+      return exercises === p.exercises ? p : { ...p, exercises }
+    }) : x.programs,
     lastFinisher: finisher ? { ...x.lastFinisher, [finisher.type]: finisher.id } : x.lastFinisher,
   }))
   hideOngoing()

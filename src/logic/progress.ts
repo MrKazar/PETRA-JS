@@ -1,4 +1,4 @@
-import { findCatalog, roundLoad } from '../data/catalog'
+import { findCatalog, roundLoad, withWorkLoad } from '../data/catalog'
 import { loadKind, needsStep, stepLoad } from './loads'
 import type { ProgramExercise, Session, SessionExercise } from '../data/types'
 
@@ -119,4 +119,57 @@ export function withOverload(e: ProgramExercise, from: number, to: number, apply
 export function overloadSuggestions(programId: string | undefined, sessions: Session[], exercises: ProgramExercise[]): OverloadSuggestion[] {
   if (!programId) return []
   return exercises.map((e) => overloadSuggestion(e, sessions, programId)).filter((x): x is OverloadSuggestion => !!x)
+}
+
+const sameWeight = (a: number | undefined, b: number | undefined) => (a ?? 0) === (b ?? 0)
+
+/**
+ * Charges changées pendant la séance : elles deviennent celles du programme pour la séance suivante.
+ * Seules les séries validées comptent, à la même place et dans la même phase qu'au programme ; répétitions,
+ * temps et repos ne bougent pas. Avec une charge de travail (mode guidé), la plus lourde des séries de travail
+ * validées devient la nouvelle charge de travail (chauffe et hypertrophie suivent).
+ */
+export function keepWeights(e: ProgramExercise, done: SessionExercise): ProgramExercise {
+  if (e.usesLoad === false || e.amrap) return e
+  const changed = (i: number) => {
+    const s = done.sets[i]
+    const p = e.sets[i]
+    return !!s?.done && !!p && s.phase === p.phase && s.weight != null && !sameWeight(s.weight, p.weight)
+  }
+  let next = e
+  const guided = !!e.workLoad && e.workLoad > 0 && !e.parts
+  if (guided) {
+    const work = done.sets.filter((s, i) => s.done && s.phase === 'travail' && e.sets[i]?.phase === 'travail' && (s.weight ?? 0) > 0)
+    if (e.sets.some((s, i) => s.phase === 'travail' && changed(i)) && work.length) {
+      const load = Math.max(...work.map((s) => s.weight!))
+      if (load !== e.workLoad) next = withWorkLoad(next, load)
+    }
+  }
+  const sets = next.sets.map((p, i) => {
+    const s = done.sets[i]
+    if (!s?.done || s.phase !== p.phase) return p
+    if (p.parts && s.parts) {
+      const parts = p.parts.map((pp, j) => (s.parts![j]?.weight != null && !sameWeight(s.parts![j].weight, pp.weight) ? { ...pp, weight: s.parts![j].weight } : pp))
+      return parts.some((pp, j) => pp !== p.parts![j]) ? { ...p, parts } : p
+    }
+    if (guided && p.phase === 'travail') return p
+    return changed(i) ? { ...p, weight: s.weight } : p
+  })
+  return sets.some((p, i) => p !== next.sets[i]) ? { ...next, sets } : next
+}
+
+/** Applique keepWeights à tout le programme de la séance (exercices retrouvés par fiche ou nom, dans l'ordre). */
+export function keepProgramWeights(exercises: ProgramExercise[], session: Pick<Session, 'exercises'>): ProgramExercise[] {
+  const used = new Set<SessionExercise>()
+  let any = false
+  const out = exercises.map((e) => {
+    const key = exerciseKey(e)
+    const done = session.exercises.find((x) => !used.has(x) && exerciseKey(x) === key)
+    if (!done) return e
+    used.add(done)
+    const kept = keepWeights(e, done)
+    if (kept !== e) any = true
+    return kept
+  })
+  return any ? out : exercises
 }
