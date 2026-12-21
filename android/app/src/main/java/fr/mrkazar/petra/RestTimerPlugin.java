@@ -147,6 +147,28 @@ public class RestTimerPlugin extends Plugin {
         }
     }
 
+    /** Son importé par l'utilisateur (base64), rejoué 1, 2 ou 3 fois selon le moment. Sans data : retour au son par défaut. */
+    @PluginMethod
+    public void setCustomSound(PluginCall call) {
+        String data = call.getString("data");
+        android.content.SharedPreferences prefs = getContext().getSharedPreferences(DingReceiver.PREFS, Context.MODE_PRIVATE);
+        try {
+            if (data == null || data.isEmpty()) {
+                prefs.edit().putBoolean(DingReceiver.PREF_CUSTOM, false).apply();
+                DingReceiver.customFile(getContext()).delete();
+            } else {
+                byte[] bytes = android.util.Base64.decode(data, android.util.Base64.DEFAULT);
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(DingReceiver.customFile(getContext()))) {
+                    out.write(bytes);
+                }
+                prefs.edit().putBoolean(DingReceiver.PREF_CUSTOM, true).apply();
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e));
+        }
+    }
+
     @PluginMethod
     public void playDing(PluginCall call) {
         Double vol = call.getDouble("volume");

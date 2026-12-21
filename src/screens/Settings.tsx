@@ -14,7 +14,7 @@ import { DEFI_LABEL, DEFI_LEVELS } from '../logic/defi'
 import { Header, LogoFull, TopBar, imgUrl, NumInput, SectionTitle, Sheet, Toggle, confirmAction, toast, pressable } from '../ui/kit'
 import { IconBell, IconBook, IconQr, IconCheckList, IconChevron, IconClock, IconHistory, IconTrophy, IconUser, IconMonitor, IconDumbbell } from '../ui/icons'
 import { syncNow, unpair } from '../logic/pcsync'
-import { setDingVolume, testDing } from '../logic/native'
+import { customDingSupported, setCustomDing, setDingVolume, testDing } from '../logic/native'
 import { Kranos } from '../ui/Kranos'
 import { replayTour } from '../ui/Guide'
 import { EquipmentSection, equipmentSummary } from './Equipment'
@@ -461,6 +461,18 @@ function NotifRow({ title, sub, on, onChange }: { title: string; sub: string; on
 /** Volume des dings (fin du repos, minuteur) : joués par l'appli sur le volume média, entendus même en vibreur. */
 function DingVolumeRow() {
   const v = useData().settings.dingVolume ?? 80
+  const custom = useData().settings.dingCustomName
+  const file = useRef<HTMLInputElement>(null)
+  const pick = async (f?: File) => {
+    try {
+      await setCustomDing(f)
+      saveSettings({ dingCustomName: f?.name })
+      toast(f ? `Son choisi : ${f.name}` : 'Sons de PETRA rétablis')
+      if (f) testDing(v)
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Son illisible')
+    }
+  }
   return (
     <div className="stack" style={{ gap: 6 }}>
       <div className="row">
@@ -484,6 +496,14 @@ function DingVolumeRow() {
           saveSettings({ dingVolume: n })
         }}
       />
+      {customDingSupported && (
+        <div className="row" style={{ gap: 8 }}>
+          <div className="grow small muted ellipsis">Son : {custom ? `${custom} (joué 1, 2 ou 3 fois)` : 'ding de PETRA'}</div>
+          <button className="btn" onClick={() => file.current?.click()}>{custom ? 'Changer' : 'Mon son…'}</button>
+          {custom && <button className="btn" onClick={() => pick(undefined)}>Par défaut</button>}
+          <input ref={file} type="file" accept="audio/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) pick(f) }} />
+        </div>
+      )}
     </div>
   )
 }
