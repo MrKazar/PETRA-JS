@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PETRA · préversion __PR_LABEL__</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; gap: 32px; align-items: center; justify-content: center;
+    padding: 24px; background: #14120f; color: #e8e2d6;
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .phone {
+    flex: none; padding: 12px; border-radius: 48px; background: #050505;
+    box-shadow: 0 0 0 2px #2b2823, 0 24px 60px rgba(0,0,0,.6);
+  }
+  iframe { display: block; border: 0; border-radius: 36px; background: #000; }
+  aside { max-width: 300px; }
+  h1 { margin: 0 0 4px; font-size: 20px; letter-spacing: .04em; }
+  .sub { margin: 0 0 20px; color: #a79f90; }
+  label { display: block; margin: 0 0 6px; color: #a79f90; font-size: 13px; }
+  select, button, a.btn {
+    display: block; width: 100%; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid #3a352d; background: #1f1c17; color: inherit; font: inherit; text-align: left;
+    text-decoration: none; cursor: pointer;
+  }
+  button:hover, a.btn:hover, select:hover { border-color: #7a6a4f; }
+  .note { margin-top: 20px; font-size: 13px; color: #8d8577; }
+  @media (max-width: 760px) {
+    /* Déjà sur un téléphone : on ouvre l'appli en plein écran. */
+    body { display: block; padding: 0; }
+    aside, .phone { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="phone"><iframe id="app" src="app/" title="PETRA" width="390" height="844"></iframe></div>
+<aside>
+  <h1>PETRA · préversion</h1>
+  <p class="sub">__PR_LABEL__ · __PR_TITLE__<br />commit __SHA__</p>
+
+  <label for="taille">Taille d’écran</label>
+  <select id="taille">
+    <option value="390x844">Téléphone standard · 390 × 844</option>
+    <option value="360x780">Petit Android · 360 × 780</option>
+    <option value="412x915">Grand Android · 412 × 915</option>
+    <option value="430x932">Très grand · 430 × 932</option>
+    <option value="844x390">Paysage · 844 × 390</option>
+  </select>
+
+  <button id="recharger">Relancer l’appli</button>
+  <button id="effacer">Effacer les données de test</button>
+  <a class="btn" href="app/" target="_blank" rel="noopener">Ouvrir en plein écran</a>
+
+  <p class="note">
+    Les données de test restent dans ce navigateur et sont communes à toutes les préversions.
+    Ton téléphone n’est pas touché. Les fonctions propres au téléphone (notifications, vibrations,
+    mise à jour de l’APK, icône) ne font rien ici.
+  </p>
+</aside>
+<script>
+  const app = document.getElementById('app')
+  const taille = document.getElementById('taille')
+  const appliquer = () => {
+    const [w, h] = taille.value.split('x').map(Number)
+    app.width = w; app.height = h
+    localStorage.setItem('preversion.taille', taille.value)
+    ajuster()
+  }
+  // Petit écran de PC : on réduit le téléphone pour qu'il tienne en hauteur.
+  const phone = document.querySelector('.phone')
+  function ajuster() {
+    phone.style.zoom = Math.min(1, (innerHeight - 48) / (Number(app.height) + 24)).toFixed(3)
+  }
+  addEventListener('resize', ajuster)
+  taille.value = localStorage.getItem('preversion.taille') || '390x844'
+  if (!taille.value) taille.value = '390x844'
+  appliquer()
+  taille.onchange = appliquer
+  document.getElementById('recharger').onclick = () => app.contentWindow.location.reload()
+  document.getElementById('effacer').onclick = () => {
+    const garde = localStorage.getItem('preversion.taille')
+    localStorage.clear()
+    if (garde) localStorage.setItem('preversion.taille', garde)
+    app.contentWindow.location.reload()
+  }
+  if (matchMedia('(max-width: 760px)').matches) location.replace('app/')
+</script>
+</body>
+</html>
