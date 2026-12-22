@@ -5,7 +5,7 @@ import { programFor, recursOn, routinesFor, weekLetter } from '../planner'
 import { addSet, completeSet, estimateDuration, formatEstimate, extendRest, finalize, lastTime, matchingSet, inPlannedOrder, moveLater, nextPending, personalRecords, replaceExercise, shortenRest, startFrom, startRest, statsOf } from '../session'
 import { addDays, weekday } from '../util'
 import { isNewer } from '../updates'
-import { exerciseHistory, exerciseKey, keepProgramWeights, keepWeights, nextWorkLoad, overloadSuggestion, withOverload } from '../progress'
+import { exerciseHistory, exerciseKey, keepProgramWeights, keepWeights, nextWorkLoad, overloadSuggestion, withOverload, withTimeIncrease } from '../progress'
 import { loadKind, roundForEquipment, stepLoad } from '../loads'
 import { DEFS } from '../achievements'
 import { DEV_CODE_HASH, THEMES, activeTheme, codeHash, isSecret, themeForCode, themeOf, themesFor, themesShown, themesUnlockedBetween } from '../../ui/theme'
@@ -368,6 +368,24 @@ describe('progression', () => {
     const up = withOverload(free, 60, 62.5, withWorkLoad)
     expect(up.sets.map((x) => x.weight)).toEqual([62.5, 62.5, 62.5])
     expect(up.sets[0].reps).toBe(reps)
+  })
+  it('propose +5 s aux séries au minuteur tenues jusqu’au bout, avec un pas réglable', () => {
+    const plank = { id: 'pl', name: 'Gainage', group: 'abdominaux', parCote: false, usesLoad: false, restSec: 30, sets: [0, 1, 2].map(() => ({ phase: 'serie' as const, durationSec: 45, restSec: 30 })) }
+    const run = (day: number, sec: number[]) => ({ id: `g${day}`, programId: 'p', programName: 'A', startedAt: Date.UTC(2026, 9, day), exercises: [{ ...plank, sets: sec.map((d) => ({ phase: 'serie' as const, durationSec: d, done: true })) }] })
+    expect(overloadSuggestion(plank, [run(1, [45, 45, 45])], 'p')).toBeUndefined()
+    expect(overloadSuggestion(plank, [run(1, [45, 45, 45]), run(2, [45, 45, 30])], 'p')).toBeUndefined()
+    const sug = overloadSuggestion(plank, [run(1, [45, 45, 45]), run(2, [45, 45, 45])], 'p')
+    expect(sug).toMatchObject({ kind: 'temps', from: 45, to: 50 })
+    expect(overloadSuggestion({ ...plank, timeStep: 15 }, [run(1, [45, 45, 45]), run(2, [45, 45, 45])], 'p')).toMatchObject({ to: 60 })
+    expect(withTimeIncrease(plank, 45, 50).sets.map((x) => x.durationSec)).toEqual([50, 50, 50])
+    // Séries de durées différentes (30 s puis 60 s) : chacune tenue suffit.
+    const mixed = { ...plank, sets: [30, 60].map((d) => ({ phase: 'serie' as const, durationSec: d, restSec: 30 })) }
+    const mrun = (day: number, sec: number[]) => ({ ...run(day, []), exercises: [{ ...mixed, sets: sec.map((d) => ({ phase: 'serie' as const, durationSec: d, done: true })) }] })
+    expect(overloadSuggestion(mixed, [mrun(1, [30, 60]), mrun(2, [30, 60])], 'p')).toMatchObject({ from: 60, to: 65 })
+    expect(overloadSuggestion(mixed, [mrun(1, [30, 60]), mrun(2, [30, 45])], 'p')).toBeUndefined()
+    // Mélange temps / répétitions : pas de proposition en temps.
+    const hybrid = { ...plank, sets: [{ phase: 'serie' as const, durationSec: 45, restSec: 30 }, { phase: 'serie' as const, reps: 10, restSec: 30 }] }
+    expect(overloadSuggestion(hybrid, [mrun(1, [45]), mrun(2, [45])].map((r) => ({ ...r, exercises: [{ ...hybrid, sets: [{ phase: 'serie' as const, durationSec: 45, done: true }, { phase: 'serie' as const, reps: 5, done: true }] }] })), 'p')).toBeUndefined()
   })
   it('garde pour la séance suivante une charge changée pendant la séance', () => {
     // Mode guidé : la charge de travail suit la plus lourde des séries de travail faites ; chauffe et hypertrophie suivent.
