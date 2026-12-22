@@ -466,7 +466,7 @@ function DingVolumeRow() {
       <div className="row">
         <div className="grow">
           <div style={{ fontWeight: 600 }}>Volume des dings</div>
-          <div className="small muted">Fin de la pause (2 dings), étapes du minuteur (1), fin d’exercice (3). Sur le volume média, même en vibreur. {v === 0 ? 'Coupé.' : `${v} %`}</div>
+          <div className="small muted">Dong grave à 10 s de la fin de la pause, fin de la pause (2 dings), étapes du minuteur (1), fin d’exercice (3). Sur le volume média, même en vibreur. {v === 0 ? 'Coupé.' : `${v} %`}</div>
         </div>
         <button className="btn" onClick={() => testDing(v)} disabled={v === 0}>Tester</button>
       </div>

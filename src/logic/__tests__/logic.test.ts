@@ -5,7 +5,7 @@ import { programFor, recursOn, routinesFor, weekLetter } from '../planner'
 import { addSet, completeSet, estimateDuration, formatEstimate, extendRest, finalize, lastTime, matchingSet, inPlannedOrder, moveLater, nextPending, personalRecords, replaceExercise, shortenRest, startFrom, startRest, statsOf } from '../session'
 import { addDays, weekday } from '../util'
 import { isNewer } from '../updates'
-import { exerciseHistory, exerciseKey, nextWorkLoad, overloadSuggestion, withOverload, withTimeIncrease } from '../progress'
+import { exerciseHistory, exerciseKey, keepProgramWeights, keepWeights, nextWorkLoad, overloadSuggestion, withOverload, withTimeIncrease } from '../progress'
 import { loadKind, roundForEquipment, stepLoad } from '../loads'
 import { DEFS } from '../achievements'
 import { DEV_CODE_HASH, THEMES, activeTheme, codeHash, isSecret, themeForCode, themeOf, themesFor, themesShown, themesUnlockedBetween } from '../../ui/theme'
@@ -386,6 +386,29 @@ describe('progression', () => {
     // Mélange temps / répétitions : pas de proposition en temps.
     const hybrid = { ...plank, sets: [{ phase: 'serie' as const, durationSec: 45, restSec: 30 }, { phase: 'serie' as const, reps: 10, restSec: 30 }] }
     expect(overloadSuggestion(hybrid, [mrun(1, [45]), mrun(2, [45])].map((r) => ({ ...r, exercises: [{ ...hybrid, sets: [{ phase: 'serie' as const, durationSec: 45, done: true }, { phase: 'serie' as const, reps: 5, done: true }] }] })), 'p')).toBeUndefined()
+  })
+  it('garde pour la séance suivante une charge changée pendant la séance', () => {
+    // Mode guidé : la charge de travail suit la plus lourde des séries de travail faites ; chauffe et hypertrophie suivent.
+    const done = session(1, squat, 105, 6).exercises[0]
+    const kept = keepWeights(squat, done)
+    expect(kept.workLoad).toBe(105)
+    expect(kept).toEqual(withWorkLoad(squat, 105))
+    expect(kept.sets.map((x) => x.reps)).toEqual(squat.sets.map((x) => x.reps))
+    // Rien de changé : même objet (pas de modif du programme).
+    expect(keepWeights(squat, session(2, squat, 100, 6).exercises[0])).toBe(squat)
+    // Séries pas validées : ignorées.
+    const undone = { ...done, sets: done.sets.map((x) => ({ ...x, done: false })) }
+    expect(keepWeights(squat, undone)).toBe(squat)
+    // Construction libre : série par série.
+    const free = exerciseFromCatalog(byId('dev_couche_barre'), 60, 'libre')
+    const run = { ...free, sets: free.sets.map((x, i) => ({ ...x, done: true, weight: i === 2 ? 62.5 : x.weight, reps: 3 })) }
+    const f = keepWeights(free, run)
+    expect(f.sets.map((x) => x.weight)).toEqual([60, 60, 62.5])
+    expect(f.sets.map((x) => x.reps)).toEqual(free.sets.map((x) => x.reps))
+    // Programme entier : retrouvé par fiche, exercices remplacés ou absents laissés tels quels.
+    const list = keepProgramWeights([squat, bench], { exercises: [done, { ...bench, name: 'Autre', catalogId: 'autre', sets: bench.sets.map((x) => ({ ...x, done: true, weight: 1 })) }] })
+    expect(list[0].workLoad).toBe(105)
+    expect(list[1]).toBe(bench)
   })
 })
 
