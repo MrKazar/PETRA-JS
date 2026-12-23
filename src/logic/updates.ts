@@ -2,6 +2,9 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 
 const REPO = 'MrKazar/PETRA-JS'
 
+/** La version Google Play se met à jour par le Play Store : jamais de vérification ni d'installation depuis GitHub. */
+export const updatesFromGitHub = __STORE__ !== 'play'
+
 export interface UpdateInfo {
   version: string
   url: string
@@ -21,6 +24,7 @@ export function isNewer(remote: string, local: string): boolean {
 
 /** Interroge la dernière release GitHub ; renvoie le lien de l'APK si elle est plus récente. */
 export async function checkForUpdate(): Promise<UpdateInfo | undefined> {
+  if (!updatesFromGitHub) return undefined
   const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } })
   if (res.status === 404) return undefined
   if (!res.ok) throw new Error(`GitHub ${res.status}`)
@@ -42,7 +46,7 @@ interface ApkUpdaterPlugin {
 
 const ApkUpdater = registerPlugin<ApkUpdaterPlugin>('ApkUpdater')
 
-export const canInstallInApp = () => Capacitor.getPlatform() === 'android'
+export const canInstallInApp = () => updatesFromGitHub && Capacitor.getPlatform() === 'android'
 
 export type UpdaterState =
   | { kind: 'idle' }
@@ -90,6 +94,7 @@ export async function checkOnLaunch() {
 }
 
 export async function installUpdate(info: UpdateInfo) {
+  if (!updatesFromGitHub) return
   if (!canInstallInApp() || !info.url.endsWith('.apk')) {
     window.location.href = info.url
     return
