@@ -10,7 +10,8 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(ApkUpdaterPlugin.class);
+        // Mise à jour intégrée : seulement dans la version GitHub (voir src/github et src/play).
+        StorePlugins.register(this);
         registerPlugin(AppIconPlugin.class);
         registerPlugin(RestTimerPlugin.class);
         super.onCreate(savedInstanceState);

@@ -46,6 +46,15 @@ Pour que chaque nouvel APK s'installe par-dessus le précédent, il faut toujour
 
 Sans ces secrets, l'APK est signé avec une clé de debug temporaire : il s'installe, mais il faut désinstaller l'ancienne version avant chaque mise à jour (ce qui efface les données, pense à la sauvegarde).
 
+## Version Google Play
+
+Le même code donne deux versions Android, avec le même identifiant `fr.mrkazar.petra` (et donc les mêmes données) :
+
+- **github** : l'APK des releases GitHub, avec la mise à jour intégrée (`./gradlew assembleGithubRelease`).
+- **play** : le fichier AAB pour Google Play, sans mise à jour intégrée ni permission `REQUEST_INSTALL_PACKAGES`, interdites par Google Play. L'appli web est construite avec `PETRA_STORE=play` (`__STORE__`), puis `./gradlew bundlePlayRelease`.
+
+Chaque build GitHub Actions produit aussi l'artefact `PETRA-play-<version>` (le `.aab`), à envoyer à la main dans la Play Console. Il n'est pas mis dans la release GitHub.
+
 ## Catalogue d'exercices
 
 `src/data/exercices.json` est généré par `python3 scripts/build_catalog.py` : ajoute un exercice dans la liste `NEW` du script avec son profil (`poly_lourd`, `poly`, `poly_guide`, `iso`, `iso_petit`, `pdc`, `abdos`, `gainage`…), puis relance-le.

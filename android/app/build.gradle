@@ -38,6 +38,14 @@ android {
             }
         }
     }
+    // Deux versions du même appli (même identifiant, mêmes données) :
+    // - github : l'APK des releases GitHub, avec la mise à jour intégrée ;
+    // - play : le fichier AAB pour Google Play, sans mise à jour intégrée (interdite par Google Play).
+    flavorDimensions = ["store"]
+    productFlavors {
+        github { dimension "store" }
+        play { dimension "store" }
+    }
     buildTypes {
         release {
             signingConfig keystorePath ? signingConfigs.petra : signingConfigs.debug

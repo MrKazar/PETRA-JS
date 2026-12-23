@@ -66,21 +66,21 @@ jobs:
           fi
 
       # --build-cache / --parallel : réutilise les tâches déjà faites et construit les plugins en parallèle.
-      # -x lintVitalRelease : saute l'analyse lint Android (~20 s) ; le code web est déjà vérifié plus haut.
+      # -x lintVitalGithubRelease : saute l'analyse lint Android (~20 s) ; le code web est déjà vérifié plus haut.
       - name: Construire l'APK
         working-directory: android
         env:
           PETRA_KEYSTORE_PASSWORD: ${{ secrets.PETRA_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --build-cache --parallel -x lintVitalRelease -Dorg.gradle.jvmargs=-Xmx4g
+          ./gradlew assembleGithubRelease --build-cache --parallel -x lintVitalGithubRelease -Dorg.gradle.jvmargs=-Xmx4g
 
       - name: Renommer l'APK
         id: apk
         run: |
           VERSION=$(node -p "require('./package.json').version")
           mkdir -p out
-          cp android/app/build/outputs/apk/release/app-release.apk "out/PETRA-$VERSION.apk"
+          cp android/app/build/outputs/apk/github/release/app-github-release.apk "out/PETRA-$VERSION.apk"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           if [ -n "$PETRA_KEYSTORE" ]; then echo "signed=true" >> "$GITHUB_OUTPUT"; else echo "signed=false" >> "$GITHUB_OUTPUT"; fi
 
@@ -88,6 +88,27 @@ jobs:
         with:
           name: PETRA-${{ steps.apk.outputs.version }}
           path: out/*.apk
+
+      # Version Google Play : même code, sans la mise à jour intégrée depuis GitHub, au format AAB
+      # (le seul accepté par Google Play). Signée avec la même clé que l'APK (clé d'importation).
+      # Elle n'est pas mise dans la release GitHub : on l'envoie à la main dans la Play Console.
+      - name: Construire l'AAB Google Play
+        env:
+          PETRA_STORE: play
+          PETRA_KEYSTORE_PASSWORD: ${{ secrets.PETRA_KEYSTORE_PASSWORD }}
+        run: |
+          npm run build
+          npx cap copy android
+          cd android
+          ./gradlew bundlePlayRelease --build-cache --parallel -x lintVitalPlayRelease -Dorg.gradle.jvmargs=-Xmx4g
+          cd ..
+          mkdir -p out-play
+          cp android/app/build/outputs/bundle/playRelease/app-play-release.aab "out-play/PETRA-${{ steps.apk.outputs.version }}-play.aab"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PETRA-play-${{ steps.apk.outputs.version }}
+          path: out-play/*.aab
 
   # PCTRA : l'appli PC (Windows) construite à partir du même code web, en parallèle de l'APK.
   windows:

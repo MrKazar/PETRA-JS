@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { checkNow, getUpdaterState, installUpdate, subscribeUpdater } from '../logic/updates'
+import { checkNow, getUpdaterState, installUpdate, subscribeUpdater, updatesFromGitHub } from '../logic/updates'
 import { Progress } from './kit'
 
 export const useUpdater = () => useSyncExternalStore(subscribeUpdater, getUpdaterState)
@@ -18,6 +18,13 @@ export function UpdateBanner() {
 /** Contenu commun au bandeau et à la carte des paramètres. */
 export function UpdateBody() {
   const s = useUpdater()
+  if (!updatesFromGitHub)
+    return (
+      <div>
+        <div style={{ fontWeight: 600 }}>{`Version ${__APP_VERSION__}`}</div>
+        <div className="small muted">Mises à jour par Google Play</div>
+      </div>
+    )
   const version = 'info' in s ? s.info.version : undefined
   return (
     <div className="stack">
