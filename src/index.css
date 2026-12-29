@@ -1311,7 +1311,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .focus-target .unit { font-size: 13px; color: var(--faint); }
 .focus-card .ss-line { margin-top: 6px; }
 
-/* Animations de Kranos au lancement d'une séance (1.4.9, src/ui/kranosShow.ts) */
+/* Animations de Kranos au lancement d'une séance (1.4.9, src/ui/kranosAnim.ts) */
 .ks { position: fixed; inset: 0; z-index: 900; background: var(--bg); overflow: hidden; cursor: pointer; }
 .ks-stage { position: absolute; inset: 0; perspective: 900px; }
 .ks-grip { position: absolute; inset: 0; transform-origin: 50% 55%; }

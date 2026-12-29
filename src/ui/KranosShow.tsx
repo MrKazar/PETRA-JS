@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { playShow, type ShowData, type ShowKind } from './kranosShow'
+import { playShow, type ShowData, type ShowKind } from './kranosAnim'
 
 /** Calque plein écran qui joue une animation de Kranos, puis rend la main. Un appui la passe. */
 export function KranosShow({ kind, data, onDone }: { kind: ShowKind; data: ShowData; onDone: () => void }) {

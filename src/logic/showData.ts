@@ -1,5 +1,5 @@
 import type { Session, SessionExercise } from '../data/types'
-import type { ShowData, ShowItem } from '../ui/kranosShow'
+import type { ShowData, ShowItem } from '../ui/kranosAnim'
 import { canShuffle } from './chaos'
 import { nextPending } from './session'
 
