@@ -1310,3 +1310,57 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .focus-target { font-size: 22px; font-variant-numeric: tabular-nums; }
 .focus-target .unit { font-size: 13px; color: var(--faint); }
 .focus-card .ss-line { margin-top: 6px; }
+
+/* Animations de Kranos au lancement d'une séance (1.4.9, src/ui/kranosShow.ts) */
+.ks { position: fixed; inset: 0; z-index: 900; background: var(--bg); overflow: hidden; cursor: pointer; }
+.ks-stage { position: absolute; inset: 0; perspective: 900px; }
+.ks-grip { position: absolute; inset: 0; transform-origin: 50% 55%; }
+.ks-screen { position: absolute; inset: 0; background: var(--bg); padding: calc(var(--safe-top) + 64px) 16px 16px; overflow: hidden; border: 1px solid transparent; border-radius: 22px; }
+.ks-grip.held .ks-screen { border-color: var(--line); }
+.ks-after { opacity: 0; }
+.ks-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; }
+.ks-top b { font-family: var(--font-head); font-weight: var(--head-weight); font-size: 18px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ks-chip { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: var(--khaki-soft); color: var(--khaki); flex: none; }
+.ks ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ks li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 9px 12px; position: relative; }
+.ks li .n { font-size: 14px; font-weight: 600; line-height: 1.25; display: block; padding-right: 18px; }
+.ks li .s { font-size: 12px; color: var(--muted); }
+.ks li .was { display: block; font-size: 11px; color: var(--faint); }
+.ks-lock { position: absolute; right: 10px; top: 10px; width: 12px; height: 13px; color: var(--khaki); opacity: 0.8; }
+.ks li.lit { z-index: 2; box-shadow: 0 0 0 1px var(--khaki), 0 0 22px rgba(255, 210, 122, 0.3); }
+.ks-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.84); opacity: 0; z-index: 1; pointer-events: none; }
+.ks-hand { position: absolute; top: 50%; width: 40px; height: 48px; margin-top: -24px; opacity: 0; pointer-events: none; z-index: 3; }
+.ks-hand.l { left: -26px; } .ks-hand.r { right: -26px; }
+.ks-kr { position: absolute; left: 50%; top: calc(var(--safe-top) + 8px); width: 104px; margin-left: -52px; transform: translateY(-170px); z-index: 4; pointer-events: none; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)); }
+.ks-kr.low { top: auto; bottom: calc(var(--safe-bottom) + 16px); transform: translateY(240px); }
+.ks-kr .e-mot, .ks-kr .e-conc, .ks-kr .e-wink, .ks-kr .ks-band { display: none; }
+.ks-kr[data-m='mot'] .e-base, .ks-kr[data-m='conc'] .e-base, .ks-kr[data-m='wink'] .e-base { display: none; }
+.ks-kr[data-m='mot'] .e-mot, .ks-kr[data-m='conc'] .e-conc, .ks-kr[data-m='wink'] .e-wink, .ks-kr.band .ks-band { display: inline; }
+.ks-band { transform-box: view-box; transform-origin: 100px 64px; }
+.ks-fc { background: var(--surface); border: 1px solid var(--khaki); border-radius: 14px; padding: 18px 16px; margin-top: 30px; transform-origin: 0 0; }
+.ks-fc .in { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.ks-fc .s { font-size: 12px; color: var(--muted); }
+.ks-fc .fn { font-family: var(--font-head); font-weight: var(--head-weight); font-size: 19px; line-height: 1.2; }
+.ks-fc .dots { display: flex; gap: 6px; } .ks-fc .dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); } .ks-fc .dots i.on { background: var(--khaki); }
+.ks-fc .big { font-size: 52px; font-weight: 700; line-height: 1; } .ks-fc .big small { font-size: 15px; color: var(--muted); }
+.ks-fc .kg { font-weight: 600; color: var(--muted); }
+.ks-fc .val { margin-top: 8px; background: var(--olive); color: var(--on-primary); border-radius: var(--radius); padding: 13px 16px; font-weight: 700; width: 100%; }
+.ks-next { font-size: 12px; color: var(--faint); text-align: center; margin-top: 14px; }
+.ks .tools { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+.ks em { font-style: normal; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--line); color: var(--khaki); display: inline-block; }
+.ks-adds { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
+.ks-adds em { font-size: 12px; padding: 7px 10px; color: var(--text); }
+.ks-beam { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; opacity: 0; mix-blend-mode: screen; }
+.ks-ret { position: absolute; left: 0; top: 0; width: 56px; height: 56px; opacity: 0; z-index: 3; pointer-events: none; }
+.ks-ret .c { position: absolute; width: 12px; height: 12px; border: 3px solid var(--kr-glow); filter: drop-shadow(0 0 4px var(--kr-glow)); }
+.ks-ret .tl { left: 0; top: 0; border-right: 0; border-bottom: 0; } .ks-ret .tr { right: 0; top: 0; border-left: 0; border-bottom: 0; }
+.ks-ret .bl { left: 0; bottom: 0; border-right: 0; border-top: 0; } .ks-ret .br { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+.ks-ret .x { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; fill: none; stroke: var(--kr-glow); stroke-width: 2.5; transition: opacity 0.2s; }
+.ks-ret.lock .x { opacity: 0; }
+.ks-half.hl { clip-path: polygon(0 0, 52% 0, 47% 10%, 54% 20%, 46% 30%, 53% 40%, 47% 50%, 54% 60%, 46% 70%, 53% 80%, 47% 90%, 52% 100%, 0 100%); }
+.ks-half.hr { clip-path: polygon(52% 0, 100% 0, 100% 100%, 52% 100%, 47% 90%, 53% 80%, 46% 70%, 54% 60%, 47% 50%, 53% 40%, 46% 30%, 54% 20%, 47% 10%); }
+.ks-half.ball { filter: sepia(0.7) brightness(1.25); border-radius: 40px; }
+.ks-half .ks-hand { opacity: 1; }
+.ks-stamp { position: absolute; left: 50%; top: 48%; z-index: 3; opacity: 0; pointer-events: none; font-family: var(--font-head); font-weight: 700; font-size: 52px; line-height: 1; color: #d2412a; border: 5px solid #d2412a; border-radius: 10px; padding: 6px 18px; letter-spacing: 0.06em; text-transform: uppercase; transform: translate(-50%, -50%) rotate(-14deg); background: rgba(40, 8, 4, 0.35); }
+.ks-wind { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; opacity: 0; fill: none; stroke: rgba(242, 232, 218, 0.55); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 60 30; }
+.ks-skip { position: absolute; right: 14px; bottom: calc(var(--safe-bottom) + 12px); z-index: 5; font-size: 12px; color: var(--faint); }

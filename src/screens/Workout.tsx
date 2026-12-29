@@ -2,6 +2,10 @@ import { Ex3D } from '../ui/Ex3D'
 import { FinisherRun } from '../ui/FinisherRun'
 import { hasAnim } from '../ui/engine3d'
 import { ScreenLoader } from '../ui/Splash'
+import { KranosShow, showsWanted } from '../ui/KranosShow'
+import type { ShowData, ShowKind } from '../ui/kranosShow'
+import { applyChaos, canShuffle } from '../logic/chaos'
+import { showData } from '../logic/showData'
 import { useEffect, useRef, useState } from 'react'
 import { getData, useData } from '../data/store'
 import { useNav } from '../nav'
@@ -13,6 +17,7 @@ import { PREP_SEC, addSet, isFocus, startTimerFor, buildIntervals, completeSet, 
 import { beep, buzzRestOver, dong, isNative, REST_WARN_MS, tap } from '../logic/native'
 import { formatClock, formatDuration } from '../logic/util'
 import { IntervalTimerView } from '../ui/IntervalTimer'
+import { Kranos } from '../ui/Kranos'
 import { SupersetEditor } from '../ui/SupersetEditor'
 import { AmrapEditor } from '../ui/AmrapEditor'
 import { AmrapCard, AmrapView } from '../ui/Amrap'
@@ -40,6 +45,7 @@ export function WorkoutScreen() {
   const [replacing, setReplacing] = useState<SessionExercise>()
   const [chrono, setChrono] = useState<{ exId: string; index: number }>()
   const [modeOpen, setModeOpen] = useState(false)
+  const [shows, setShows] = useState<{ kind: ShowKind; data: ShowData }[]>([])
   const [undo, setUndo] = useState<{ label: string; prev: ActiveSession }>()
   const undoTimer = useRef<number | undefined>(undefined)
   const cards = useRef(new Map<string, HTMLDivElement>())
@@ -147,11 +153,23 @@ export function WorkoutScreen() {
   const focus = isFocus(s)
   // Choix du mode au départ (mode absent), ou changement en cours de route.
   const askMode = !s.mode || modeOpen
-  const chooseMode = (m: SessionMode) => {
+  // Chaos de Kranos : seulement avant la première série, et s'il y a au moins un exercice qui peut changer.
+  const chaosOk = !s.chaos && !s.exercises.some((e) => e.sets.some((x) => x.done)) && s.exercises.some(canShuffle)
+  const chooseMode = (m: SessionMode, chaos = false) => {
     tap()
     setModeOpen(false)
-    if (m !== s.mode) apply((a) => ({ ...a, mode: m }))
-    if (s.mode && m !== s.mode) toast(m === 'focus' ? 'Mode focus : seules les charges se règlent' : 'Mode libre : tout est modifiable')
+    const before = getData().active
+    if (!before) return
+    let next: ActiveSession = m !== before.mode ? { ...before, mode: m } : before
+    if (chaos && chaosOk) next = applyChaos(next, data.sessions, data.settings.equipment)
+    if (next !== before) setActive(next, before)
+    const queue: { kind: ShowKind; data: ShowData }[] = []
+    if (showsWanted(data.settings.kranosShows)) {
+      if (next.chaos && !before.chaos) queue.push({ kind: 'chaos', data: showData(before, next) })
+      if (m !== before.mode) queue.push({ kind: m, data: showData(next) })
+    }
+    setShows(queue)
+    if (before.mode && m !== before.mode && !queue.length) toast(m === 'focus' ? 'Mode focus : seules les charges se règlent' : 'Mode libre : tout est modifiable')
   }
 
   const curEx = up?.exercise
@@ -315,7 +333,8 @@ export function WorkoutScreen() {
         />
       )}
 
-      {askMode && s.exercises.length > 0 && <ModeSheet current={s.mode} onPick={chooseMode} onClose={() => (s.mode ? setModeOpen(false) : chooseMode('libre'))} />}
+      {askMode && s.exercises.length > 0 && <ModeSheet current={s.mode} chaosOk={chaosOk} onPick={chooseMode} onClose={() => (s.mode ? setModeOpen(false) : chooseMode('libre'))} />}
+      {shows[0] && <KranosShow key={shows.length + shows[0].kind} kind={shows[0].kind} data={shows[0].data} onDone={() => setShows((q) => q.slice(1))} />}
 
       {finishing && <FinisherSheet anim={data.settings.anim3d !== false} finishers={finishersOf(data)} lastByType={data.lastFinisher} onClose={() => setFinishing(false)} onDone={complete} />}
     </div>
@@ -627,6 +646,7 @@ function ExerciseCard({
             {ex.move?.mode === 'ar' ? ` · A/R de ${ex.move.legM ?? 20} m` : ex.move ? ' · en mètres' : ''}
             {ex.usesLoad === false ? ' · poids du corps' : ex.workLoad ? ` · travail ${ex.workLoad} kg` : ''}
           </div>
+          {ex.chaosFrom && <ChaosLine ex={ex} />}
         </div>
         {!focus && <button className={`btn sm${editing ? ' primary' : ' ghost'}`} onClick={() => setEditing(!editing)}>{editing ? 'OK' : 'Modifier'}</button>}
       </div>
@@ -765,6 +785,7 @@ function FocusCard({ anim, cardRef, ex, last, current, onReplace, onCheck, onPat
         <div className="grow" style={{ minWidth: 0 }}>
           <h3 style={{ margin: 0 }}>{ex.parts && <span className="ss-tag">Superset</span>}{ex.name}</h3>
           <div className="small muted">{ex.parts ? `${ex.parts.length} exercices enchaînés` : groupLabel(ex.group)}</div>
+          {ex.chaosFrom && <ChaosLine ex={ex} />}
         </div>
         <span className="focus-count">{doneIdx.length}/{total}</span>
       </div>
@@ -922,10 +943,16 @@ function SupersetCard({
   )
 }
 
+/** Chaos de Kranos : l'exercice qu'il remplace, et « 1re fois » quand la charge est à choisir. */
+function ChaosLine({ ex }: { ex: SessionExercise }) {
+  return <div className="small" style={{ color: 'var(--khaki)' }}>À la place de {ex.chaosFrom}{ex.chaosNew ? ' · 1re fois, charge à choisir' : ''}</div>
+}
+
 /** Début de séance : mode libre (tout modifiable) ou focus (on suit le programme). Rouvrable en cours de route. */
-function ModeSheet({ current, onPick, onClose }: { current?: SessionMode; onPick: (m: SessionMode) => void; onClose: () => void }) {
+function ModeSheet({ current, chaosOk, onPick, onClose }: { current?: SessionMode; chaosOk: boolean; onPick: (m: SessionMode, chaos?: boolean) => void; onClose: () => void }) {
+  const [chaos, setChaos] = useState(false)
   const opt = (m: SessionMode, icon: React.ReactNode, title: string, lines: string[]) => (
-    <button className={`mode-opt${current === m ? ' on' : ''}`} onClick={() => onPick(m)}>
+    <button className={`mode-opt${current === m && !chaos ? ' on' : ''}`} onClick={() => onPick(m, chaos)}>
       <span className="mode-ico">{icon}</span>
       <span className="grow" style={{ minWidth: 0 }}>
         <b>{title}</b>
@@ -939,6 +966,18 @@ function ModeSheet({ current, onPick, onClose }: { current?: SessionMode; onPick
       <div className="stack">
         {opt('focus', <IconTarget />, 'Mode focus', ['Tu suis le programme, rien ne te distrait.', 'Tu règles les charges, tu valides les séries, tu peux remplacer un exercice par un similaire.'])}
         {opt('libre', <IconUnlock />, 'Mode libre', ['Tout reste modifiable en cours de route :', 'séries, répétitions, ordre, ajout ou retrait d’exercices.'])}
+        {chaosOk && (
+          <div className={`mode-opt chaos-opt${chaos ? ' on' : ''}`} onClick={() => setChaos(!chaos)}>
+            <span className="mode-ico"><Kranos mood={chaos ? 'motive' : 'clin'} size={34} /></span>
+            <span className="grow" style={{ minWidth: 0 }}>
+              <b>Chaos de Kranos</b>
+              <span className="small muted">Même séance, mêmes muscles, même effort, mais d’autres exercices.</span>
+              <span className="small muted">Les gros exercices de base ne bougent pas. Pour cette séance seulement.</span>
+            </span>
+            <span onClick={(e) => e.stopPropagation()}><Toggle on={chaos} onChange={setChaos} label="Chaos de Kranos" /></span>
+          </div>
+        )}
+        {chaosOk && chaos && <p className="small" style={{ margin: 0, color: 'var(--khaki)' }}>Choisis maintenant le mode focus ou libre : Kranos secoue la séance juste après.</p>}
         <p className="small faint" style={{ margin: 0 }}>Tu peux changer de mode à tout moment en touchant l’étiquette du mode, en haut de la séance. Réglage par défaut dans Paramètres &gt; Séances.</p>
       </div>
     </Sheet>

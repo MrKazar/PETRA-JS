@@ -129,6 +129,10 @@ export interface SessionSet extends PlannedSet {
 
 export interface SessionExercise extends Omit<ProgramExercise, 'sets'> {
   sets: SessionSet[]
+  /** Chaos de Kranos (1.4.9) : nom de l'exercice du programme que celui-ci remplace pour cette séance. */
+  chaosFrom?: string
+  /** Chaos de Kranos : exercice jamais fait, charge à choisir. */
+  chaosNew?: boolean
 }
 
 export interface DoneFinisher {
@@ -161,6 +165,8 @@ export interface Session {
   order?: string[]
   /** Mode choisi au départ : libre (tout modifiable) ou focus (charges, validation, remplacement par un similaire). */
   mode?: SessionMode
+  /** Séance tirée par le Chaos de Kranos (1.4.9) : accessoires remplacés par des équivalents. */
+  chaos?: boolean
 }
 
 export interface Rest {
@@ -263,6 +269,8 @@ export interface Settings {
   devThemes?: boolean
   /** Kranos, la mascotte guide (oui par défaut). Propre à l'appareil. */
   guide?: boolean
+  /** Animations de Kranos au lancement d'une séance (Chaos de Kranos, mode focus ou libre), oui par défaut (1.4.9). */
+  kranosShows?: boolean
   /** Bulles de Kranos déjà vues (« tour » = visite guidée, sinon clé d'écran). Propre à l'appareil. */
   guideSeen?: string[]
   /** Défi du jour affiché sur l'accueil (oui par défaut, 1.4.5). */

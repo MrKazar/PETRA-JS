@@ -102,6 +102,13 @@ export function SettingsScreen() {
             </div>
             <Toggle on={s.guide !== false} onChange={(v) => saveSettings({ guide: v })} />
           </div>
+          <div className="row">
+            <div className="grow">
+              <div style={{ fontWeight: 600 }}>Animations de Kranos</div>
+              <div className="small muted">Au lancement d’une séance : Chaos de Kranos, mode focus ou mode libre.</div>
+            </div>
+            <Toggle on={s.kranosShows !== false} onChange={(v) => saveSettings({ kranosShows: v })} />
+          </div>
           <button className="btn block" onClick={() => { replayTour(); nav.reset({ name: 'today' }) }}>Revoir la visite guidée</button>
         </div>
 
